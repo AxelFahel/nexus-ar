@@ -453,6 +453,10 @@ func _on_match_finished(_summary: Dictionary) -> void:
 
 func _process(delta: float) -> void:
 	_update_camera_cover_rect()
+	if _weapon_ctrl and AppState:
+		var sdata := AppState.get_orientation_sensors()
+		var gyro_rate := Vector3(float(sdata.get("gyro_x", 0.0)), float(sdata.get("gyro_y", 0.0)), float(sdata.get("gyro_z", 0.0)))
+		_weapon_ctrl.apply_sensor_motion(gyro_rate, float(sdata.get("roll", 0.0)), delta)
 	if _local_fire_cd > 0.0:
 		_local_fire_cd = maxf(0.0, _local_fire_cd - delta)
 	if _holding_fire and _local_fire_cd <= 0.0:

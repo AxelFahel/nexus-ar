@@ -148,6 +148,25 @@ func acquire_multicast_lock(acquire: bool) -> void:
 	if _android_bridge != null and _android_bridge.has_method("setMulticastLock"):
 		_android_bridge.call("setMulticastLock", acquire)
 
+func get_orientation_sensors() -> Dictionary:
+	if _android_bridge != null and _android_bridge.has_method("getOrientationSensors"):
+		var raw: Variant = _android_bridge.call("getOrientationSensors")
+		if raw is Dictionary and bool(raw.get("active", false)):
+			return raw
+	# Cross-platform fallback via Godot Input gyroscope & gravity (now enabled in project.godot!)
+	var g := Input.get_gyroscope()
+	var grav := Input.get_gravity()
+	return {
+		"active": false,
+		"yaw": 0.0,
+		"pitch": 0.0,
+		"roll": 0.0,
+		"gyro_x": g.x,
+		"gyro_y": g.y,
+		"gyro_z": g.z,
+		"gravity": grav,
+	}
+
 func get_device_telemetry() -> Dictionary:
 	var fps := Engine.get_frames_per_second()
 	var frame_ms := 1000.0 / maxf(1.0, float(fps))

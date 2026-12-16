@@ -22,6 +22,8 @@ var _active_tween: Tween = null
 var _idle_time: float = 0.0
 var _reloading: bool = false
 var _first_person_mode: bool = false
+var _sensor_rot_offset: Vector3 = Vector3.ZERO
+var _sensor_pos_offset: Vector3 = Vector3.ZERO
 
 func _ready() -> void:
 	_setup_fx_nodes()
@@ -292,15 +294,39 @@ func cancel_reload_visual() -> void:
 		_cell_pivot.position = _cell_base_pos
 		_cell_pivot.scale = Vector3.ONE
 
+## Applies smooth physical weapon inertia & horizon tilt driven by real phone gyro/rotation sensors!
+func apply_sensor_motion(gyro_rate: Vector3, roll_rad: float, delta: float) -> void:
+	if not _first_person_mode or _reloading:
+		return
+	var reduced := StorageService and bool(StorageService.settings.get("reduced_motion", false))
+	var scale_m := 0.35 if reduced else 1.0
+	# Responsive weapon lag/lead proportional to phone angular velocity + subtle roll horizon response
+	var target_rot := Vector3(
+		clampf(-gyro_rate.x * 0.10, -0.22, 0.22) * scale_m,
+		clampf(-gyro_rate.y * 0.12, -0.28, 0.28) * scale_m,
+		clampf(roll_rad * 0.22 - gyro_rate.y * 0.05, -0.24, 0.24) * scale_m
+	)
+	var target_pos := Vector3(
+		clampf(-gyro_rate.y * 0.018, -0.045, 0.045) * scale_m,
+		clampf(gyro_rate.x * 0.014, -0.035, 0.035) * scale_m,
+		0.0
+	)
+	var k := minf(1.0, delta * 11.0)
+	_sensor_rot_offset = _sensor_rot_offset.lerp(target_rot, k)
+	_sensor_pos_offset = _sensor_pos_offset.lerp(target_pos, k)
+
 func _process(delta: float) -> void:
 	if not _first_person_mode or _weapon_root == null or _reloading:
 		return
-	if StorageService and bool(StorageService.settings.get("reduced_motion", false)):
-		return
-	_idle_time += delta
-	# Subtle tactical breathing sway in 1st person
-	position.y = sin(_idle_time * 2.1) * 0.005
-	position.x = cos(_idle_time * 1.3) * 0.004
+	var reduced := StorageService and bool(StorageService.settings.get("reduced_motion", false))
+	var sway_y := 0.0
+	var sway_x := 0.0
+	if not reduced:
+		_idle_time += delta
+		sway_y = sin(_idle_time * 2.1) * 0.004
+		sway_x = cos(_idle_time * 1.3) * 0.003
+	position = Vector3(sway_x, sway_y, 0.0) + _sensor_pos_offset
+	rotation = _sensor_rot_offset
 
 func _find_node_by_name(root_n: Node, target_name: String) -> Node3D:
 	if root_n.name == target_name and root_n is Node3D:

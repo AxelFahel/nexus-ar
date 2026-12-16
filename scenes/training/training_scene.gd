@@ -24,6 +24,14 @@ var _bg_toggle_btn: Button
 var _drones: Array[Dictionary] = []
 var _cam_yaw: float = 0.0
 var _cam_pitch: float = 0.0
+var _cam_roll: float = 0.0
+var _drag_yaw_offset: float = 0.0
+var _drag_pitch_offset: float = 0.0
+var _sensor_yaw_zero: float = 0.0
+var _sensor_pitch_zero: float = 0.0
+var _sensor_calibrated: bool = false
+var _gyro_yaw_accum: float = 0.0
+var _gyro_pitch_accum: float = 0.0
 var _aim_dragging: bool = false
 var _last_aim_pos: Vector2 = Vector2.ZERO
 
@@ -181,7 +189,24 @@ func _build_scene() -> void:
 		_refresh_diff_bar()
 	)
 	_diff_bar.add_child(_bg_toggle_btn)
+
+	var recenter_btn := Button.new()
+	recenter_btn.text = "RECENTRALIZAR"
+	recenter_btn.custom_minimum_size = Vector2(132, 32)
+	NexusTheme.style_secondary_btn(recenter_btn, NexusTheme.C_ORANGE)
+	recenter_btn.add_theme_font_size_override("font_size", 13)
+	recenter_btn.pressed.connect(_recenter_sensors)
+	_diff_bar.add_child(recenter_btn)
 	_refresh_diff_bar()
+
+func _recenter_sensors() -> void:
+	_sensor_calibrated = false
+	_gyro_yaw_accum = 0.0
+	_gyro_pitch_accum = 0.0
+	_drag_yaw_offset = 0.0
+	_drag_pitch_offset = 0.0
+	if AudioService:
+		AudioService.play_sfx("ui_click")
 
 func _refresh_diff_bar() -> void:
 	for dv in _diff_btns.keys():
@@ -233,12 +258,12 @@ func _on_aim_area_input(ev: InputEvent) -> void:
 	elif ev is InputEventMouseMotion and _aim_dragging:
 		var d := (ev as InputEventMouseMotion).position - _last_aim_pos
 		_last_aim_pos = (ev as InputEventMouseMotion).position
-		_cam_yaw = clampf(_cam_yaw - d.x * 0.0035, -0.75, 0.75)
-		_cam_pitch = clampf(_cam_pitch - d.y * 0.0028, -0.35, 0.38)
+		_drag_yaw_offset = clampf(_drag_yaw_offset - d.x * 0.0035, -1.2, 1.2)
+		_drag_pitch_offset = clampf(_drag_pitch_offset - d.y * 0.0028, -0.55, 0.55)
 	elif ev is InputEventScreenDrag:
 		var sd := ev as InputEventScreenDrag
-		_cam_yaw = clampf(_cam_yaw - sd.relative.x * 0.0035, -0.75, 0.75)
-		_cam_pitch = clampf(_cam_pitch - sd.relative.y * 0.0028, -0.35, 0.38)
+		_drag_yaw_offset = clampf(_drag_yaw_offset - sd.relative.x * 0.0035, -1.2, 1.2)
+		_drag_pitch_offset = clampf(_drag_pitch_offset - sd.relative.y * 0.0028, -0.55, 0.55)
 
 func _on_fire_pressed() -> void:
 	if local_paused or not _alive or _reloading:
@@ -388,16 +413,43 @@ func _process(delta: float) -> void:
 					AudioService.play_voice("eliminated")
 					AudioService.vibrate_ms(160)
 
-	# Real hardware gyroscope 3DOF AR/VR orientation tracking on Android phones!
-	var gyro := Input.get_gyroscope()
-	if gyro.length_squared() > 0.0004:
-		# Landscape right-hand mobile gyro mapping: gyro.y -> yaw, gyro.x -> pitch
-		_cam_yaw = clampf(_cam_yaw + gyro.y * delta * 1.15, -1.35, 1.35)
-		_cam_pitch = clampf(_cam_pitch + gyro.x * delta * 1.15, -0.55, 0.55)
+	# Hardware-fused 6-axis Android sensor tracking (TYPE_GAME_ROTATION_VECTOR via NexusAndroidBridge)
+	# with automatic fallback to Godot Input.get_gyroscope() + touch drag offset!
+	var sdata := AppState.get_orientation_sensors() if AppState else {"active": false}
+	var gyro_rate := Vector3(float(sdata.get("gyro_x", 0.0)), float(sdata.get("gyro_y", 0.0)), float(sdata.get("gyro_z", 0.0)))
+	if bool(sdata.get("active", false)):
+		var raw_yaw := float(sdata["yaw"])
+		var raw_pitch := float(sdata["pitch"])
+		var raw_roll := float(sdata["roll"])
+		if not _sensor_calibrated:
+			_sensor_yaw_zero = raw_yaw
+			_sensor_pitch_zero = raw_pitch
+			_sensor_calibrated = true
+		var dyaw := wrapf(raw_yaw - _sensor_yaw_zero, -PI, PI)
+		var dpitch := clampf(raw_pitch - _sensor_pitch_zero, -0.95, 0.95)
+		var target_yaw := dyaw + _drag_yaw_offset
+		var target_pitch := clampf(dpitch + _drag_pitch_offset, -0.85, 0.85)
+		var smooth := minf(1.0, delta * 18.0)
+		_cam_yaw = lerp_angle(_cam_yaw, target_yaw, smooth)
+		_cam_pitch = lerpf(_cam_pitch, target_pitch, smooth)
+		_cam_roll = lerpf(_cam_roll, clampf(raw_roll * 0.25, -0.25, 0.25), smooth)
+	else:
+		# Fallback to Godot built-in gyroscope (enabled in project.godot!)
+		var g := Input.get_gyroscope()
+		if g.length_squared() > 0.0001:
+			# In landscape-left on Android, Godot raw gyro: g.x = yaw around vertical screen axis, g.y = pitch
+			_gyro_yaw_accum = wrapf(_gyro_yaw_accum + g.x * delta * 1.15, -PI, PI)
+			_gyro_pitch_accum = clampf(_gyro_pitch_accum + g.y * delta * 1.15, -0.75, 0.75)
+			gyro_rate = Vector3(g.y, g.x, g.z)
+		_cam_yaw = _gyro_yaw_accum + _drag_yaw_offset
+		_cam_pitch = clampf(_gyro_pitch_accum + _drag_pitch_offset, -0.75, 0.75)
+		_cam_roll = 0.0
 
-	# Update 3D camera aim & animate hovering training drones
+	# Drive both 3D camera aim AND realistic 3D blaster inertia/sway from real phone sensors!
 	if _world_cam:
-		_world_cam.rotation = Vector3(_cam_pitch, _cam_yaw, 0.0)
+		_world_cam.rotation = Vector3(_cam_pitch, _cam_yaw, _cam_roll)
+	if _weapon_ctrl:
+		_weapon_ctrl.apply_sensor_motion(gyro_rate, _cam_roll, delta)
 	var proj_list: Array = []
 	for d in _drones:
 		var node: Node3D = d["node"]
