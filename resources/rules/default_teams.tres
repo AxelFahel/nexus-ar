@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="MatchRulesResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/match_rules_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+room_name = "Arena NEXUS"
+has_password = false
+max_players = 8
+mode = 1
+team_count = 2
+duration_sec = 300
+score_target = 2500
+initial_hp = 100
+initial_shield = 0
+respawn_enabled = true
+respawn_delay_sec = 3
+spawn_protection_sec = 2.0
+limited_ammo = false
+initial_reserve_reloads = 3
+allow_team_switch = true
+friendly_fire = false
+duel_best_of = 3
+reconnect_window_sec = 45
+allowed_blasters = PackedStringArray("pulse", "volt", "nova", "orbit", "titan", "spectra")

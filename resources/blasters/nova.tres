@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="BlasterResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/blaster_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "nova"
+display_name = "NOVA"
+category_label = "CARABINA DE FEIXE CONCENTRADO"
+profile_label = "Concentrado"
+description = "Disparo único de alto impacto virtual com trilhos aceleradores e mira óptica de precisão."
+magazine_capacity = 8
+virtual_damage = 50
+reload_time_sec = 2.2
+fire_interval_sec = 0.55
+fire_mode = 0
+accent_color = Color(1.0, 0.396078, 0.0509804, 1.0)
+model_path = "res://assets/models/blaster_nova.glb"
+thumbnail_path = "res://assets/textures/thumb_nova.png"
+fire_sfx_key = "fire_nova"
+stat_damage_ui = 98
+stat_precision_ui = 96
+stat_firerate_ui = 38
+stat_range_ui = 96
+recoil_kick = 0.085
+reticle_spread_px = 24.0

@@ -1,0 +1,57 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="NEXUS AR"
+config/description="Jogo original de laser tag em realidade aumentada para Android em rede Wi-Fi local."
+config/version="1.0.0"
+run/main_scene="res://scenes/splash/splash_scene.tscn"
+config/features=PackedStringArray("4.7", "Mobile")
+boot_splash/bg_color=Color(0.027451, 0.0745098, 0.121569, 1)
+boot_splash/image="res://assets/branding/nexus_app_icon.png"
+config/icon="res://assets/branding/nexus_app_icon.png"
+
+[audio]
+
+buses/default_bus_layout="res://default_bus_layout.tres"
+
+[autoload]
+
+StorageService="*res://scripts/storage/storage_service.gd"
+AudioService="*res://scripts/audio/audio_service.gd"
+CameraService="*res://scripts/camera/camera_service.gd"
+NetworkService="*res://scripts/network/network_service.gd"
+MatchManager="*res://scripts/gameplay/match_manager.gd"
+AppState="*res://scripts/core/app_state.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=0
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/NativeCameraPlugin/plugin.cfg")
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+
+[rendering]
+
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(0.027451, 0.0745098, 0.121569, 1)
+anti_aliasing/quality/msaa_3d=1

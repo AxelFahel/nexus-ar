@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="BlasterResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/blaster_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "pulse"
+display_name = "PULSE"
+category_label = "BLASTER TÁTICO DE ENERGIA"
+profile_label = "Equilibrado"
+description = "Blaster versátil de pulso contínuo. Equilíbrio ideal entre dano virtual, cadência e recarga."
+magazine_capacity = 24
+virtual_damage = 25
+reload_time_sec = 1.4
+fire_interval_sec = 0.16
+fire_mode = 1
+accent_color = Color(0.0, 0.898039, 0.937255, 1.0)
+model_path = "res://assets/models/blaster_pulse.glb"
+thumbnail_path = "res://assets/textures/thumb_pulse.png"
+fire_sfx_key = "fire_pulse"
+stat_damage_ui = 75
+stat_precision_ui = 85
+stat_firerate_ui = 75
+stat_range_ui = 75
+recoil_kick = 0.045
+reticle_spread_px = 14.0

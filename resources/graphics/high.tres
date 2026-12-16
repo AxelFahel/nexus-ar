@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="GraphicsProfileResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/graphics_profile_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+profile_id = "high"
+display_name = "Alto"
+target_fps = 60
+render_scale = 1.0
+msaa_level = 1
+camera_width = 1280
+camera_height = 720
+camera_frames_to_skip = 0
+vision_analysis_hz = 15.0
+vision_downscale_width = 260
+particle_ratio = 1.0
+enable_glow = true
+enable_shadows = false

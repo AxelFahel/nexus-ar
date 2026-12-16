@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="BlasterResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/blaster_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "orbit"
+display_name = "ORBIT"
+category_label = "EMISSOR COMPACTO DE RESERVA"
+profile_label = "Compacto"
+description = "Leve, ágil e com a recarga mais rápida da arena. Ideal como secundário de resposta imediata."
+magazine_capacity = 15
+virtual_damage = 20
+reload_time_sec = 1.0
+fire_interval_sec = 0.18
+fire_mode = 0
+accent_color = Color(0.168627, 0.607843, 1.0, 1.0)
+model_path = "res://assets/models/blaster_orbit.glb"
+thumbnail_path = "res://assets/textures/thumb_orbit.png"
+fire_sfx_key = "fire_orbit"
+stat_damage_ui = 64
+stat_precision_ui = 84
+stat_firerate_ui = 76
+stat_range_ui = 68
+recoil_kick = 0.036
+reticle_spread_px = 12.0

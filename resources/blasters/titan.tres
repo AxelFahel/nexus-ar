@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="BlasterResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/blaster_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "titan"
+display_name = "TITAN"
+category_label = "CANHÃO ROTATIVO PESADO"
+profile_label = "Pesado"
+description = "Célula de altíssima capacidade com triplo cano rotativo para sustentação prolongada."
+magazine_capacity = 40
+virtual_damage = 18
+reload_time_sec = 3.0
+fire_interval_sec = 0.15
+fire_mode = 1
+accent_color = Color(1.0, 0.203922, 0.203922, 1.0)
+model_path = "res://assets/models/blaster_titan.glb"
+thumbnail_path = "res://assets/textures/thumb_titan.png"
+fire_sfx_key = "fire_titan"
+stat_damage_ui = 68
+stat_precision_ui = 66
+stat_firerate_ui = 82
+stat_range_ui = 78
+recoil_kick = 0.056
+reticle_spread_px = 20.0

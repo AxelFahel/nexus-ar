@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="BlasterResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/blaster_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "spectra"
+display_name = "SPECTRA"
+category_label = "EMISSOR PRISMÁTICO EXPERIMENTAL"
+profile_label = "Experimental"
+description = "Núcleo cristalino de fase violeta com dano elevado por pulso e recarga tática ágil."
+magazine_capacity = 12
+virtual_damage = 32
+reload_time_sec = 1.6
+fire_interval_sec = 0.28
+fire_mode = 0
+accent_color = Color(0.698039, 0.360784, 1.0, 1.0)
+model_path = "res://assets/models/blaster_spectra.glb"
+thumbnail_path = "res://assets/textures/thumb_spectra.png"
+fire_sfx_key = "fire_spectra"
+stat_damage_ui = 86
+stat_precision_ui = 90
+stat_firerate_ui = 58
+stat_range_ui = 88
+recoil_kick = 0.055
+reticle_spread_px = 16.0

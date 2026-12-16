@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="BlasterResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/blaster_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "volt"
+display_name = "VOLT"
+category_label = "SUBMETRALHADORA DE PULSO"
+profile_label = "Rápido"
+description = "Alta cadência contínua com capacitores duplos de energia verde para pressão constante."
+magazine_capacity = 36
+virtual_damage = 16
+reload_time_sec = 1.8
+fire_interval_sec = 0.09
+fire_mode = 1
+accent_color = Color(0.0, 1.0, 0.482353, 1.0)
+model_path = "res://assets/models/blaster_volt.glb"
+thumbnail_path = "res://assets/textures/thumb_volt.png"
+fire_sfx_key = "fire_volt"
+stat_damage_ui = 55
+stat_precision_ui = 72
+stat_firerate_ui = 96
+stat_range_ui = 62
+recoil_kick = 0.032
+reticle_spread_px = 18.0

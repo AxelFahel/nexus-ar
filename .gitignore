@@ -1,0 +1,25 @@
+# Godot 4 import cache (regenerado automaticamente ao abrir o projeto)
+.godot/
+
+# Chaves privadas, keystores e segredos locais
+*.keystore
+*.jks
+*.p12
+*.pem
+local.properties
+
+# Template Gradle extraido automaticamente do Godot 4.7.2 por tools/build_android_apk.ps1
+# (contem godot-lib.template_debug.aar > 100 MB; o fonte Kotlin proprio permanece versionado em android_plugins/)
+android/build/
+
+# APKs compilados (publicados via GitHub Releases para nao inflar o historico Git)
+builds/*.apk
+builds/*.aab
+builds/*.idsig
+
+# Logs e temporários
+*.tmp
+*.bak
+*.log
+__pycache__/
+*.pyc

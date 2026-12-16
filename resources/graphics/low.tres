@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="GraphicsProfileResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/graphics_profile_resource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+profile_id = "low"
+display_name = "Baixo (Econômico)"
+target_fps = 30
+render_scale = 0.7
+msaa_level = 0
+camera_width = 640
+camera_height = 360
+camera_frames_to_skip = 1
+vision_analysis_hz = 10.0
+vision_downscale_width = 180
+particle_ratio = 0.35
+enable_glow = false
+enable_shadows = false

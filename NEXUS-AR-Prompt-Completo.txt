@@ -1,0 +1,186 @@
+NEXUS AR | PROMPT COMPLETO PARA DESENVOLVIMENTO
+Android • Godot 4 • Português brasileiro • Entrega única
+
+01. MISSÃO E RESULTADO
+Atue como responsável técnico pelo desenvolvimento, pela arte, pela experiência de uso e pelos testes do NEXUS AR. Construa um jogo original de laser tag em realidade aumentada para celulares Android na horizontal, sem óculos, em que os participantes usam a câmera traseira e a mesma rede Wi-Fi. Entregue o protótipo completo em uma única entrega integrada, com projeto editável e APK de desenvolvimento quando o ambiente permitir a compilação.
+
+Implemente e execute o trabalho. Organize as tarefas internamente sem pedir autorização entre módulos. Resolva ambiguidades com decisões técnicas documentadas. Não encerre ao produzir o planejamento, a primeira cena ou uma demonstração visual. Não use botões inativos, telas estáticas como interface, código vazio ou dados simulados apresentados como conexão real. Reserve simulações identificadas para treinamento e testes. Não exija cadastro online, anúncios, compras, nuvem ou servidor externo durante a partida.
+
+02. REFERÊNCIAS VISUAIS
+Extraia o ZIP fornecido. Cada PNG contém quatro quadros. Leia cada prancha da esquerda para a direita, de cima para baixo.
+• 01-Menus-Lobby-Arsenal-Configuracao.png — menu principal, sala por equipes, arsenal e regras.
+• 02-Partida-Recarga-Dano-Eliminacao.png — partida normal, troca da célula de energia, perda de vida e eliminação com retorno.
+Use as imagens para orientar escala, contraste, enquadramento, tipografia e acabamento. Construa controles independentes e modelos animáveis. Textos, números e nomes de exemplo nas artes não substituem as regras deste documento. A paisagem ilustrada só pertence aos menus ou ao treino. Na partida local, o fundo é a câmera ao vivo. As pranchas são referências conceituais, não contêm os modelos ou as animações prontos.
+
+03. ARQUITETURA
+Use uma versão estável do Godot 4 compatível com os plugins Android selecionados. Priorize GDScript tipado, cenas .tscn, Resources .tres, Control, Theme, AnimationPlayer, Tween, shaders e GPUParticles3D. Use Kotlin para recursos nativos e C++ via GDExtension ou biblioteca Android apenas quando necessário. Não use Unity, C#, URP ou componentes de outros motores como dependências obrigatórias.
+
+Use ENetMultiplayerPeer para servidor e clientes na LAN. Use JSON local versionado para perfil, preferências e histórico, com escrita segura e recuperação de arquivo inválido. Para arte 3D use Blender e exportação glTF/GLB. Selecione renderizador móvel compatível com a câmera e tenha um perfil gráfico econômico. Registre versões efetivas das ferramentas, plugins, SDK, JDK e modelos de exportação.
+
+Separe os módulos de perfil, configurações, persistência, câmera, leitura de marcadores, sala, rede, regras, equipamentos, HUD, áudio, efeitos, resultados e diagnóstico. Centralize o estado oficial da partida no anfitrião. Não dependa de um único script global. Defina claramente as transições entre abertura, menu, sala, contagem, partida, eliminação, retorno e resultado.
+
+04. IDENTIDADE E NAVEGAÇÃO
+Crie uma marca própria com duas setas laranja e o nome NEXUS AR. Use azul profundo #07131F, azul metálico #102A3B, ciano #00E5EF, turquesa #00FFD0, laranja #FF650D, vermelho #FF3434, branco #F5F8FC e cinza #89A0AF. Combine recortes geométricos, metal, painéis translúcidos, energia luminosa e reflexos discretos. Considere Oxanium para títulos, Rajdhani para menus e Barlow Condensed para números, com fontes empacotadas e suporte a acentuação.
+
+Adapte o layout a 16:9, 18:9, 19,5:9, 20:9 e tablets. Respeite recortes, barras do sistema, gestos, áreas seguras e alvos de toque confortáveis. Diferencie equipes também por símbolos e nomes. Garanta contraste sobre fundos de câmera claros ou escuros. Trate o botão Voltar do Android, confirme a saída da partida e evite perder alterações silenciosamente.
+
+05. ABERTURA, PERFIL E MENU
+Anime partículas, formação do símbolo, iluminação das letras e som original curto. Exiba progresso real e erros recuperáveis. Após carregar o indispensável, limite a vinheta a três segundos e permita pular.
+Crie perfil local com apelido editável, avatar original, cor, identificador aleatório, equipamento favorito e estatísticas. Não solicite telefone, documento, fotografia ou biometria.
+Apresente um terraço futurista inspirado na orla de Fortaleza ao pôr do sol. Mostre um equipamento 3D iluminado com rotação por toque. Disponibilize Criar sala, Entrar na sala, Treinamento, Arsenal, Histórico, Perfil e Configurações. Mostre a situação real da rede. A cidade é referência artística, sem necessidade de localização do usuário.
+
+06. CRIAR E ENCONTRAR SALAS
+O celular que cria a sala hospeda e também joga. Permita nome, senha opcional, limite de 2 a 12 participantes, modo, duas ou quatro equipes quando aplicável, duração, meta de pontos, vida inicial, renascimento, equipamentos permitidos, cargas limitadas ou ilimitadas, troca de equipe, interação entre aliados e proteção após retorno.
+Sugestão padrão para equipes: 5 minutos, 100 PV, duas equipes, retorno em 3 segundos, proteção por 2 segundos e dano entre aliados desativado. Não permita configurações incompatíveis ou equipes vazias ao iniciar.
+Implemente descoberta local por anúncio LAN ou DNS-SD. Exiba nome, anfitrião, ocupação, modo, latência e cadeado. Ofereça atualizar, localizar por código entre as salas descobertas, QR de convite e IP/porta manual. O código curto identifica a sala descoberta. O QR deve conter os dados necessários para encontrá-la sem internet. Não grave senha no convite.
+Trate rede isolada, sala lotada, senha incorreta, versão incompatível, código desconhecido, perda de rede, permissão negada e tempo esgotado. Oriente como tentar novamente. Solicite apenas permissões necessárias à versão Android e à função acionada.
+
+07. LOBBY
+Exiba painéis azul e laranja e, quando selecionado, mais duas equipes distinguíveis. Mostre avatar, apelido, equipamento, conexão, latência, marcador vinculado e prontidão. Permita mudar de equipe, abrir arsenal, configurar identificação, consultar regras, marcar ou cancelar prontidão e sair. O anfitrião pode gerenciar participantes e regras. Mudanças relevantes invalidam a prontidão. Somente ele inicia após validar conectividade, número mínimo, equipes e identificadores. Sincronize a contagem de cinco segundos. Cancele-a se a sala ficar inválida.
+
+08. CÂMERA E IDENTIFICAÇÃO DOS PARTICIPANTES
+Abra a câmera traseira ao entrar na verificação visual ou na partida. Exiba a imagem ao vivo em toda a tela, com proporção preservada. Use uma única fonte de câmera por vez. Corrija rotação, recorte, escala e espelhamento. Aplique a mesma transformação à visualização e à sobreposição. Libere recursos ao sair e recupere a câmera após suspensão. Ofereça diagnóstico se o hardware ou a permissão impedir a abertura.
+Implemente identificação de jogo por cartões AprilTag ou equivalente. Cada participante recebe um identificador distinto vinculado à sessão. Disponibilize conjunto imprimível numerado, pré-visualização, exportação, leitura de teste, vínculo, substituição e invalidação ao encerrar. Permita cartões já impressos com associação no lobby para evitar impressora a cada rodada. O QR de convite e o cartão de jogo têm funções diferentes.
+O celular precisa permanecer com a câmera voltada ao ambiente durante a partida. Não dependa de exibir o próprio cartão na mesma tela usada para jogar. Ofereça o cartão físico em suporte ou um segundo visor para teste e explique esse requisito no lobby.
+Represente o participante por um disco virtual associado ao cartão autorizado. Use escudo externo, núcleo holográfico e bônus temporário com pontuações configuráveis. Limite as interações aos elementos do jogo. Não use reconhecimento facial, regiões anatômicas ou identificação de pessoas sem cartão. Descarte o próprio ID, marcadores ambíguos, duplicados, expirados, desconhecidos ou perdidos. Não mantenha um alvo ativo quando a leitura não for confiável. Indique ao usuário quando o cartão estiver indisponível.
+Use sobreposição 2D/3D baseada na câmera convencional para o modo principal. Recursos opcionais de rastreamento espacial devem ter alternativa compatível sem ARCore. Não grave, armazene ou transmita vídeo. Não confunda entrada na mesma rede com identificação visual.
+
+09. ARSENAL E BALANCEAMENTO
+Crie seis blasters de energia fictícios originais. Configure todos os valores em Resources editáveis. Os intervalos abaixo são sugestões iniciais para teste de equilíbrio no jogo.
+
+Modelo    Perfil          Cargas   Dano virtual   Recarga   Intervalo   Cor
+PULSE     Equilibrado       24         25          1,4 s      0,16 s    Ciano
+VOLT      Rápido            36         16          1,8 s      0,09 s    Verde
+NOVA      Concentrado        8         50          2,2 s      0,55 s    Laranja
+ORBIT     Compacto          15         20          1,0 s      0,18 s    Azul
+TITAN     Pesado            40         18          3,0 s      0,15 s    Vermelho
+SPECTRA   Experimental      12         32          1,6 s      0,28 s    Violeta
+
+Cada modelo terá silhueta própria, materiais PBR, texturas, núcleo luminoso, miniatura, ícone, som, variações de acabamento e animações de apresentação, equipar, disparo, recarga e troca. Use arte original ou licenciada e adaptada à referência. Evite primitivas sem acabamento como resultado final.
+No arsenal, mostre equipamento 3D sobre base holográfica, rotação por arraste, zoom por gesto, nome, categoria, atributos, cargas, recarga, aparência e botão Equipar. Exiba as seis miniaturas em faixa rolável. Destaque a seleção e identifique os dois espaços equipados. Atualize a luz, o som e as informações ao trocar. Salve a escolha e valide as restrições da sala.
+
+10. INTERFACE DA PARTIDA
+No alto à esquerda, marca discreta, apelido e símbolo de equipe. No centro superior, pontos, tempo e rodada. No alto à direita, conexão, latência, acesso ao placar e configurações. No centro, mira personalizável e confirmação visual. Na base esquerda, vida segmentada, escudo e proteção temporária. Na base direita, modelo 3D em primeira pessoa, nome, cargas atuais/capacidade, reserva, botões de disparo, recarga e troca. Use controles multitoque e preserve a área central.
+Permita arrastar, redimensionar e alterar a opacidade dos controles no editor de HUD. Inclua modo canhoto, prévia e restauração. Na partida, mover o celular muda o enquadramento. A mira permanece centralizada. Abrir configurações locais não pausa os outros jogadores. Permita pausa local no treino e pausa global apenas pelo anfitrião.
+
+11. TROCA, DISPARO E RECARGA
+Toque breve no indicador alterna os dois equipamentos. Pressão longa abre seletor radial com miniaturas, cargas e disponibilidade. Permita cancelar o gesto. Abaixe o modelo atual, apresente o escolhido, acenda a célula, toque o som e atualize o HUD. Preserve o saldo de cada um.
+Implemente toque único ou contínuo de acordo com o Resource. Mostre pulso de luz, partículas, pequeno movimento arcade, expansão breve da mira, som exclusivo e vibração opcional. Atualize cargas. Interrompa o comando ao soltar, perder foco, pausar ou ser eliminado.
+A recarga inclina o modelo, apaga a célula, retira e dissolve a célula virtual, apresenta a nova, encaixa, ilumina e retorna à posição inicial. Sincronize o anel de progresso e “RECARREGANDO 0,8 s” com o tempo restante real. Ilumine o botão e finalize com som e toque tátil. Não permita recarregar cheio ou sem reserva, nem executar duas ações incompatíveis. No modo limitado, use reserva inicial configurável de três recargas e transfira apenas o necessário. No ilimitado, a reserva é infinita, mas o ciclo de recarga permanece. Inclua recarga automática opcional. Se houver eliminação durante a recarga, cancele a ação anterior sem duplicar cargas.
+
+12. ACERTOS E DANO VIRTUAL
+Quando o anfitrião confirmar, anime a mira em X e mostre som, pontos e reação do disco holográfico. Diferencie acerto externo, núcleo, escudo, assistência, eliminação e ação inválida. O núcleo altera a pontuação, sem multiplicar automaticamente o dano. O escudo temporário absorve o dano conforme saldo. Estabeleça regras claras de bônus e evite pontuação duplicada. Não mostre uma eliminação definitiva antes da confirmação.
+Para quem perdeu vida, exiba “−25 PV” com o valor efetivo, vinheta coral nas bordas, fragmentos digitais, redução animada da barra, nome do participante, impacto eletrônico e vibração opcional. Duração de 300 a 600 ms. Mantenha o centro visível. Limite a vida entre zero e o teto configurado. Com 100 PV, use turquesa de 61 a 100, amarelo de 31 a 60, vermelho de 1 a 30. Adapte proporcionalmente a outros limites. Em vida crítica, pulse discretamente e ofereça alerta sonoro opcional. Evite flashes fortes. Ofereça redução de movimento e efeitos.
+
+13. ELIMINAÇÃO E RETORNO
+Ao zerar a vida, bloqueie ações de jogo, remova o blaster e reduza gradualmente a saturação do fundo. Preserve a visibilidade do ambiente. Anime um emblema coral quebrado, fragmentos e som de desligamento. Mostre ELIMINADO, responsável, equipamento, pontuação, Ver placar e Espectador quando permitido. Não use imagens de ferimentos. O espectador acompanha o placar e eventos sem receber vídeo de outros celulares.
+Nos modos com retorno, use contagem sincronizada 3, 2, 1 ou o tempo escolhido. Restaure cor, vida e cargas conforme regras. Apresente equipamento e “De volta à arena”. Mostre duração da proteção temporária e encerre a proteção ao realizar a primeira ação ofensiva do jogo. Em modo sem retorno, aguarde o fim. Se a partida terminar durante a contagem, priorize o resultado.
+
+14. MODOS E VITÓRIA
+• Todos contra todos — placar individual, meta ou maior pontuação ao final.
+• Equipes — pontuação coletiva, duas ou quatro equipes, retorno configurável e regras de aliados.
+• Último sobrevivente — uma vida por participante, fim quando restar um jogador ativo. Eventos simultâneos sem sobrevivente resultam em empate.
+• Duelo — exatamente dois jogadores, melhor de três ou cinco rodadas, vida reiniciada por rodada, sem retorno durante a rodada. Repita a rodada empatada.
+• Treinamento — disponível sem rede, segundo aparelho ou cartão. Sobreponha à câmera drones e discos totalmente virtuais, três níveis de dificuldade, treino de controles, recarga, troca, dano e retorno. Mantenha as estatísticas separadas do multiplayer.
+Nos modos por pontos admita empate ao fim do tempo. Declare o vencedor uma única vez. Exiba regras e condição de vitória antes de começar.
+
+15. PONTUAÇÃO, PLACAR E HISTÓRICO
+Acerto comum +10 ou núcleo +20, assistência +50, eliminação +100 e bônus individual de vitória +250 após encerrar a disputa. Valores editáveis. Não aplique simultaneamente os dois tipos de acerto a um evento. Atribua a assistência a outro participante elegível que tenha contribuído nos últimos dez segundos da mesma vida. Não premie dano entre aliados. Não permita que o bônus de vitória altere o vencedor.
+Placar translúcido com posição, avatar, nome, equipe, pontos, eliminações, assistências, eliminações sofridas, precisão e latência. Destaque o jogador local. Para precisão, use acertos confirmados divididos por ações válidas de disparo, exibindo zero quando não houver tentativas. Calcule MVP pelos pontos antes do bônus de vitória, com desempate por assistências e precisão.
+Crie telas próprias de VITÓRIA, DERROTA e EMPATE, com emblema, áudio, animação, avatar do MVP, ranking e estatísticas coletivas e individuais. Ofereça Jogar novamente, Voltar ao lobby, Alterar equipamento e Menu principal. Registre cada partida uma única vez pelo ID. Salve partidas, vitórias, derrotas, empates, pontos, tempo, equipamento favorito, acertos e demais estatísticas. Permita consultar detalhes.
+
+16. SINCRONIZAÇÃO DA PARTIDA
+O anfitrião controla sessão, participantes, regras, cronômetro, rodadas, vida, cargas, recargas, permissões, pontuação, eliminações e retorno. Os clientes enviam solicitações e observações locais, nunca o placar definitivo. Relacione o remetente à conexão autenticada na sala. Cada evento deve incluir sessão, rodada, sequência e ID único. Valide jogador ativo, alvo autorizado, equipamento, estado, intervalo, cargas, proteção, equipe e repetição. Descarte eventos antigos e inválidos. O anfitrião consegue conferir regras, mas uma observação local não comprova por si só a imagem vista. Documente esse limite.
+Implemente confirmação, correção da previsão local, atualização incremental e cópia completa do estado ao reconectar. Use entrega confiável para mudanças de vida, pontos, início e encerramento. Efeitos passageiros podem tolerar perdas. Mantenha relógio baseado no anfitrião. Exiba latência e aviso de perda de rede. Permita retorno à mesma vaga durante janela configurável. Não crie jogadores duplicados. Se o anfitrião encerrar ou desaparecer, informe a causa, feche a sessão de forma consistente e ofereça retorno ao menu. Não declare vitória por falha de rede. Trate suspensão do aplicativo, retomada e fechamento voluntário.
+
+17. PREFERÊNCIAS, ÁUDIO E ACESSIBILIDADE
+Salve volume geral, música, sons, locução, vibração, qualidade, resolução, limite de FPS, brilho, transparência, cor e tamanho da mira, botões, modo canhoto, recarga automática, redução de movimento, daltonismo e economia de bateria.
+Crie sons originais ou licenciados para navegação, entrada, saída, prontidão, contagem, equipamento, troca, recarga, acerto, dano, vida crítica, eliminação, retorno, vitória e derrota. Separe os canais de áudio. Locuções opcionais e locais em português incluem “Partida iniciada”, “Recarregando”, “Vida crítica”, “Jogador eliminado”, “Últimos trinta segundos”, “Vitória da equipe azul” e “Fim de partida”. Forneça equivalentes visuais.
+
+18. PRIVACIDADE E USO
+Antes da partida, solicite confirmação de ambiente privado, autorizado, livre de trânsito e obstáculos perigosos. Inclua saída rápida e interrupção pelo anfitrião. Não exija corrida ou movimentos bruscos. Preserve a visão do ambiente inclusive durante animações. Processe imagens no aparelho, sem gravação, biometria ou transmissão. Não registre segredos, imagens nem credenciais nos logs. Ofereça exclusão de dados locais. Explique as permissões no momento do uso.
+
+19. DESEMPENHO
+Busque 60 FPS em aparelhos avançados e 30 FPS estáveis nos intermediários compatíveis. Disponibilize perfis baixo, médio, alto e ultra. Meça tempo de quadro, memória, latência, frequência da análise visual, aquecimento e consumo quando o ambiente permitir. Use reaproveitamento de objetos, texturas compactadas, materiais compartilhados, níveis de detalhe, cache e processamento assíncrono. Analise o quadro mais recente sem acumular fila de imagens. Ajuste a frequência de leitura separadamente da renderização. Não anuncie metas como resultados medidos.
+
+20. ESTRUTURA DO PROJETO
+Entregue project.godot, export_presets.cfg sem segredos e uma estrutura equivalente a:
+res://assets/       modelos, texturas, fontes, ícones, áudio e materiais
+res://scenes/       abertura, perfil, menu, sala, arsenal, partida, treino, resultados
+res://ui/           temas, HUD e controles reutilizáveis
+res://scripts/      core, camera, markers, network, gameplay, audio, storage
+res://resources/    equipamentos, regras, perfis gráficos e configurações
+res://effects/      shaders, partículas e animações
+res://addons/       plugins compatíveis e licenças
+res://tests/        testes de lógica, rede e integração
+Inclua fontes dos plugins Android, arquivos necessários ao build, recursos imprimíveis e documentação. Exclua caches de importação, credenciais e chaves privadas.
+
+21. REPOSITÓRIOS E MATERIAIS DE REFERÊNCIA
+Examine os projetos pertinentes antes de integrar. Confira manutenção, licença, compatibilidade e exemplos. Escolha apenas os componentes necessários. Não instale todos os projetos ou múltiplos motores. Prefira dependências mínimas. Documente o motivo de cada escolha e fixe versões ou commits.
+
+Godot, exemplos e estrutura de FPS
+https://github.com/godotengine/godot
+https://github.com/godotengine/godot-demo-projects
+https://github.com/godotengine/godot-demo-projects/tree/master/networking
+https://github.com/godotengine/godot-demo-projects/tree/master/gui
+https://github.com/godotengine/godot-demo-projects/tree/master/3d/particles
+https://github.com/godotengine/godot-demo-projects/tree/master/audio
+https://github.com/KenneyNL/Starter-Kit-FPS
+
+Câmera, Android e identificação visual
+https://github.com/godot-mobile-plugins/godot-native-camera
+https://github.com/android/camera-samples
+https://github.com/google-ar/arcore-android-sdk
+https://github.com/AprilRobotics/apriltag
+https://github.com/opencv/opencv
+
+Rede
+https://github.com/lsalzman/enet
+Use primeiro a integração ENet já oferecida pelo Godot. Não adicione um segundo servidor quando o anfitrião local atender às regras.
+
+Design, interface e tipografia
+https://github.com/penpot/penpot
+https://github.com/tabler/tabler-icons
+https://github.com/lucide-icons/lucide
+https://github.com/game-icons/icons
+https://github.com/google/fonts
+https://kenney.nl/assets/ui-pack-sci-fi
+
+Modelos, materiais, efeitos e som
+https://github.com/blender/blender
+https://polyhaven.com/
+https://ambientcg.com/
+https://quaternius.com/
+https://godotshaders.com/
+https://github.com/grumdrig/jsfxr
+https://kenney.nl/assets
+https://opengameart.org/
+https://freesound.org/
+
+Verifique a licença de cada recurso individual, inclusive fontes, áudio e shaders. Inclua THIRD_PARTY_NOTICES.md com nome, origem, versão, licença, modificações e atribuições de cada componente incorporado. Não copie identidade, personagens, mapas, sons ou modelos protegidos de jogos comerciais. Crie alternativas originais quando não houver material adequado. Empacote os recursos necessários ao funcionamento offline.
+
+22. TESTES E CRITÉRIOS DE ACEITAÇÃO
+Automatize os testes viáveis e execute o projeto. Registre cenário, resultado esperado, resultado obtido, ambiente e evidência. Corrija os erros e repita os testes afetados. Cubra pelo menos:
+• Instalação limpa, perfil, persistência, inicialização offline, telas e navegação.
+• Permissões aceitas, recusadas e revogadas, hardware ausente, pausa, retomada e rotação.
+• Host e cliente, descoberta LAN, QR, conexão manual, senha incorreta, sala cheia, equipes, prontidão e contagem.
+• Marcador válido, ID próprio, estranho, duplicado, parcialmente oculto, fora da imagem e expirado. Verifique alinhamento em proporções distintas.
+• Todos os equipamentos, reserva, recarga cheia ou interrompida, troca, toque contínuo e perda de foco.
+• Evento repetido, atraso, reconexão, retorno durante eliminação, fim da partida e perda do anfitrião.
+• Vida, proteção, assistências, pontuação, cinco modos, empate, MVP, histórico e revanche.
+• Verificação visual lado a lado com as oito telas de referência, leitura do HUD, acessibilidade e desempenho.
+
+Teste de aceitação de ponta a ponta em dois celulares, quando disponíveis:
+Instale o mesmo APK, conecte ambos ao Wi-Fi sem internet e crie perfis diferentes. Crie uma sala em A e entre com B. Vincule cartões distintos, selecione equipes e equipamentos e confirme prontidão. Inicie a sessão e confira a câmera nos dois aparelhos. Em uma rodada com 100 PV, sem escudo ou proteção ativa e usando PULSE, um acerto comum confirmado deve levar a vida do participante de 100 para 75 nos dois aparelhos e adicionar 10 pontos ao autor. Repetir o mesmo ID de evento não pode descontar vida novamente. Após quatro acertos comuns válidos, confirme uma única eliminação, 140 pontos do autor antes de outros bônus, tela de retorno e restauração da vida. Teste recarga, troca, reconexão, resultado, histórico e nova partida. Execute também o treino sem Wi-Fi e sem cartão.
+Se não houver dois aparelhos, execute testes locais com processos separados e entradas controladas, marque-os como simulação e identifique exatamente o que falta verificar nos celulares. Não declare validação física ou desempenho sem medições.
+
+23. ENTREGA FINAL ÚNICA
+Forneça em conjunto:
+• Projeto Godot editável com cenas integradas, scripts, recursos, plugins, arte, áudio, animações, temas e modelos.
+• APK de desenvolvimento quando compilável, instruções de instalação e scripts de build reproduzível. Registre comando, versão e resultado da compilação. Quando faltar uma ferramenta, informe o bloqueio exato e o procedimento para reproduzir o build.
+• Cartões de identificação prontos para exportação ou impressão, orientações de vínculo e manual para jogar em dois celulares.
+• README em português com pré-requisitos, estrutura, importação, exportação, permissões, criação de salas, treinamento, controles, solução de falhas e limitações.
+• Documentação da arquitetura e protocolo, versões, licenças, testes e relatório de resultados. Diferencie implementado, testado, não testado e bloqueado.
+• Capturas reais da aplicação executada quando disponíveis, identificadas separadamente das artes conceituais.
+
+Comece a implementação agora. Trabalhe até concluir e verificar tudo que o ambiente permitir. Entregue os módulos juntos, sem dividir a entrega em fases e sem aguardar confirmações rotineiras. Não substitua funcionalidades ausentes por imagens ou simulações não identificadas.

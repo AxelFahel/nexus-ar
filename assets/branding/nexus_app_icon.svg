@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>NEXUS AR App Icon</title>
+  <rect width="256" height="256" rx="48" fill="#07131F"/>
+  <polygon points="128,16 226,72 226,184 128,240 30,184 30,72" fill="#102A3B" stroke="#00E5EF" stroke-width="6"/>
+  <path d="M56 76 L96 76 L142 128 L96 180 L56 180 L102 128 Z" fill="#FF650D"/>
+  <path d="M116 76 L156 76 L202 128 L156 180 L116 180 L162 128 Z" fill="#FF650D"/>
+</svg>
