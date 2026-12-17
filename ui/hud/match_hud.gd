@@ -13,6 +13,20 @@ signal spectator_toggled(active: bool)
 var ar_overlay: ArOverlayCanvas
 var is_training: bool = false
 var hud_editor_active: bool = false
+var bodycam_mode: bool = false
+
+# Bodycam minimalist overlay refs
+var _bodycam_stamp_box: VBoxContainer
+var _bodycam_rec_dot: Label
+var _bodycam_rec_lbl: Label
+var _bodycam_unit_lbl: Label
+var _bodycam_ammo_minimal: Label
+var _bodycam_hp_minimal: Label
+var _tc_wrap: HBoxContainer
+var _tr_net_pill: PanelContainer
+var _sb_btn: Button
+var _cfg_btn: Button
+var _bodycam_blink_t: float = 0.0
 
 # Core layout refs
 var _top_left_bar: PanelContainer
@@ -169,7 +183,8 @@ func _build_hud() -> void:
 	tl_hb.add_child(_nick_lbl)
 
 	# 5. Top-Center Scoreboard & Match Timer (matches Board 2 top-center: 03 | 02:18 | 02)
-	var tc_wrap := HBoxContainer.new()
+	_tc_wrap = HBoxContainer.new()
+	var tc_wrap := _tc_wrap
 	tc_wrap.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	tc_wrap.offset_left = -168; tc_wrap.offset_right = 168
 	tc_wrap.offset_top = 12; tc_wrap.offset_bottom = 68
@@ -229,7 +244,8 @@ func _build_hud() -> void:
 	tr_hb.add_theme_constant_override("separation", 8)
 	add_child(tr_hb)
 
-	var net_pill := PanelContainer.new()
+	_tr_net_pill = PanelContainer.new()
+	var net_pill := _tr_net_pill
 	net_pill.add_theme_stylebox_override("panel", NexusTheme.make_panel_style(Color(0.025, 0.075, 0.125, 0.86), Color(0.0, 0.898, 0.937, 0.45), 1, 6))
 	tr_hb.add_child(net_pill)
 	var nh := HBoxContainer.new()
@@ -248,28 +264,28 @@ func _build_hud() -> void:
 	_net_lbl.add_theme_font_size_override("font_size", 16)
 	nh.add_child(_net_lbl)
 
-	var sb_btn := Button.new()
-	sb_btn.custom_minimum_size = Vector2(44, 44)
-	sb_btn.icon = load("res://assets/icons/icon_scoreboard.png")
-	sb_btn.expand_icon = true; sb_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	NexusTheme.style_secondary_btn(sb_btn)
-	sb_btn.pressed.connect(func():
+	_sb_btn = Button.new()
+	_sb_btn.custom_minimum_size = Vector2(44, 44)
+	_sb_btn.icon = load("res://assets/icons/icon_scoreboard.png")
+	_sb_btn.expand_icon = true; _sb_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	NexusTheme.style_secondary_btn(_sb_btn)
+	_sb_btn.pressed.connect(func():
 		if AudioService: AudioService.play_sfx("ui_click")
 		toggle_scoreboard()
 	)
-	tr_hb.add_child(sb_btn)
+	tr_hb.add_child(_sb_btn)
 
-	var cfg_btn := Button.new()
-	cfg_btn.custom_minimum_size = Vector2(44, 44)
-	cfg_btn.icon = load("res://assets/icons/icon_settings.png")
-	cfg_btn.expand_icon = true; cfg_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	NexusTheme.style_secondary_btn(cfg_btn)
-	cfg_btn.pressed.connect(func():
+	_cfg_btn = Button.new()
+	_cfg_btn.custom_minimum_size = Vector2(44, 44)
+	_cfg_btn.icon = load("res://assets/icons/icon_settings.png")
+	_cfg_btn.expand_icon = true; _cfg_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	NexusTheme.style_secondary_btn(_cfg_btn)
+	_cfg_btn.pressed.connect(func():
 		if AudioService: AudioService.play_sfx("ui_click")
 		open_pause_menu()
 		settings_pressed.emit()
 	)
-	tr_hb.add_child(cfg_btn)
+	tr_hb.add_child(_cfg_btn)
 
 	# Network / Marker status warning banner (below clock)
 	_warning_banner = PanelContainer.new()
@@ -446,6 +462,139 @@ func _build_hud() -> void:
 	_build_scoreboard_overlay()
 	_build_pause_overlay()
 	_build_hud_editor_panel()
+	_build_bodycam_minimal_overlay()
+
+func _build_bodycam_minimal_overlay() -> void:
+	# Authentic AXON / Tactical Bodycam timestamp & unit watermark (top-right, just below minimal menu icons)
+	_bodycam_stamp_box = VBoxContainer.new()
+	_bodycam_stamp_box.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_bodycam_stamp_box.offset_left = -430; _bodycam_stamp_box.offset_right = -126
+	_bodycam_stamp_box.offset_top = 14; _bodycam_stamp_box.offset_bottom = 70
+	_bodycam_stamp_box.add_theme_constant_override("separation", -2)
+	_bodycam_stamp_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bodycam_stamp_box.visible = false
+	add_child(_bodycam_stamp_box)
+
+	var rec_row := HBoxContainer.new()
+	rec_row.alignment = BoxContainer.ALIGNMENT_END
+	rec_row.add_theme_constant_override("separation", 6)
+	rec_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bodycam_stamp_box.add_child(rec_row)
+
+	_bodycam_rec_dot = Label.new()
+	_bodycam_rec_dot.text = "●"
+	_bodycam_rec_dot.add_theme_font_override("font", NexusTheme.font_numbers())
+	_bodycam_rec_dot.add_theme_font_size_override("font_size", 20)
+	_bodycam_rec_dot.add_theme_color_override("font_color", Color(0.95, 0.18, 0.15, 0.96))
+	_bodycam_rec_dot.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	_bodycam_rec_dot.add_theme_constant_override("shadow_offset_x", 1)
+	_bodycam_rec_dot.add_theme_constant_override("shadow_offset_y", 1)
+	rec_row.add_child(_bodycam_rec_dot)
+
+	_bodycam_rec_lbl = Label.new()
+	_bodycam_rec_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_bodycam_rec_lbl.add_theme_font_override("font", NexusTheme.font_numbers())
+	_bodycam_rec_lbl.add_theme_font_size_override("font_size", 22)
+	_bodycam_rec_lbl.add_theme_color_override("font_color", Color(0.95, 0.96, 0.97, 0.92))
+	_bodycam_rec_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	_bodycam_rec_lbl.add_theme_constant_override("shadow_offset_x", 1)
+	_bodycam_rec_lbl.add_theme_constant_override("shadow_offset_y", 1)
+	rec_row.add_child(_bodycam_rec_lbl)
+
+	_bodycam_unit_lbl = Label.new()
+	_bodycam_unit_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_bodycam_unit_lbl.add_theme_font_override("font", NexusTheme.font_numbers())
+	_bodycam_unit_lbl.add_theme_font_size_override("font_size", 16)
+	_bodycam_unit_lbl.add_theme_color_override("font_color", Color(0.84, 0.88, 0.90, 0.78))
+	_bodycam_unit_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	_bodycam_unit_lbl.add_theme_constant_override("shadow_offset_x", 1)
+	_bodycam_unit_lbl.add_theme_constant_override("shadow_offset_y", 1)
+	_bodycam_stamp_box.add_child(_bodycam_unit_lbl)
+
+	# Ultra-minimal bottom telemetry readouts (bare translucent white typography, zero neon chrome)
+	_bodycam_hp_minimal = Label.new()
+	_bodycam_hp_minimal.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_bodycam_hp_minimal.offset_left = 24; _bodycam_hp_minimal.offset_right = 240
+	_bodycam_hp_minimal.offset_top = -52; _bodycam_hp_minimal.offset_bottom = -18
+	_bodycam_hp_minimal.add_theme_font_override("font", NexusTheme.font_numbers())
+	_bodycam_hp_minimal.add_theme_font_size_override("font_size", 24)
+	_bodycam_hp_minimal.add_theme_color_override("font_color", Color(0.94, 0.96, 0.97, 0.78))
+	_bodycam_hp_minimal.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	_bodycam_hp_minimal.add_theme_constant_override("shadow_offset_x", 1)
+	_bodycam_hp_minimal.add_theme_constant_override("shadow_offset_y", 1)
+	_bodycam_hp_minimal.visible = false
+	add_child(_bodycam_hp_minimal)
+
+	_bodycam_ammo_minimal = Label.new()
+	_bodycam_ammo_minimal.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_bodycam_ammo_minimal.offset_left = -260; _bodycam_ammo_minimal.offset_right = -24
+	_bodycam_ammo_minimal.offset_top = -52; _bodycam_ammo_minimal.offset_bottom = -18
+	_bodycam_ammo_minimal.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_bodycam_ammo_minimal.add_theme_font_override("font", NexusTheme.font_numbers())
+	_bodycam_ammo_minimal.add_theme_font_size_override("font_size", 24)
+	_bodycam_ammo_minimal.add_theme_color_override("font_color", Color(0.94, 0.96, 0.97, 0.78))
+	_bodycam_ammo_minimal.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	_bodycam_ammo_minimal.add_theme_constant_override("shadow_offset_x", 1)
+	_bodycam_ammo_minimal.add_theme_constant_override("shadow_offset_y", 1)
+	_bodycam_ammo_minimal.visible = false
+	add_child(_bodycam_ammo_minimal)
+
+func set_bodycam_mode(enabled: bool) -> void:
+	bodycam_mode = enabled
+	if ar_overlay:
+		ar_overlay.bodycam_minimal_mode = enabled
+	_top_left_bar.visible = not enabled
+	_tc_wrap.visible = not enabled
+	_tr_net_pill.visible = not enabled
+	_health_panel.visible = not enabled
+	_ammo_panel.visible = not enabled
+	_bodycam_stamp_box.visible = enabled
+	_bodycam_hp_minimal.visible = enabled
+	_bodycam_ammo_minimal.visible = enabled
+
+	# Restyle multi-touch & top-right buttons + voice caption banner: ultra-clean monochrome hairlines in Bodycam vs neon in Classic
+	if enabled:
+		_restyle_round_btn(_fire_btn, Color(0.92, 0.94, 0.96, 0.55), Color(0.04, 0.05, 0.06, 0.34), 94)
+		_restyle_round_btn(_reload_btn, Color(0.92, 0.94, 0.96, 0.45), Color(0.04, 0.05, 0.06, 0.30), 74)
+		_restyle_round_btn(_swap_btn, Color(0.92, 0.94, 0.96, 0.40), Color(0.04, 0.05, 0.06, 0.28), 56)
+		var min_btn_sb := NexusTheme.make_panel_style(Color(0.05, 0.06, 0.07, 0.46), Color(0.88, 0.90, 0.92, 0.42), 1, 6)
+		for b in [_sb_btn, _cfg_btn]:
+			if b:
+				b.add_theme_stylebox_override("normal", min_btn_sb)
+				b.add_theme_stylebox_override("hover", NexusTheme.make_panel_style(Color(0.14, 0.16, 0.18, 0.65), Color.WHITE, 1, 6))
+				b.add_theme_stylebox_override("pressed", NexusTheme.make_panel_style(Color(0.24, 0.26, 0.28, 0.75), Color.WHITE, 1, 6))
+		if _caption_banner:
+			_caption_banner.add_theme_stylebox_override("panel", NexusTheme.make_panel_style(Color(0.04, 0.05, 0.06, 0.58), Color(0.88, 0.90, 0.92, 0.32), 1, 4))
+		if _caption_lbl:
+			_caption_lbl.add_theme_color_override("font_color", Color(0.93, 0.95, 0.96, 0.92))
+	else:
+		_restyle_round_btn(_fire_btn, NexusTheme.C_ORANGE, Color(NexusTheme.C_ORANGE.r * 0.25, NexusTheme.C_ORANGE.g * 0.25, NexusTheme.C_ORANGE.b * 0.25, 0.72), 94, 10)
+		_restyle_round_btn(_reload_btn, NexusTheme.C_CYAN, Color(NexusTheme.C_CYAN.r * 0.25, NexusTheme.C_CYAN.g * 0.25, NexusTheme.C_CYAN.b * 0.25, 0.72), 74, 10)
+		_restyle_round_btn(_swap_btn, NexusTheme.C_TURQUOISE, Color(NexusTheme.C_TURQUOISE.r * 0.25, NexusTheme.C_TURQUOISE.g * 0.25, NexusTheme.C_TURQUOISE.b * 0.25, 0.72), 56, 10)
+		for b in [_sb_btn, _cfg_btn]:
+			if b:
+				NexusTheme.style_secondary_btn(b)
+		if _caption_banner:
+			_caption_banner.add_theme_stylebox_override("panel", NexusTheme.make_panel_style(Color(0.025, 0.075, 0.125, 0.88), NexusTheme.C_CYAN, 1, 6))
+		if _caption_lbl:
+			_caption_lbl.add_theme_color_override("font_color", NexusTheme.C_TURQUOISE)
+
+func _restyle_round_btn(btn: Button, border_col: Color, bg_col: Color, diameter: int, glow: int = 0) -> void:
+	var rad := int(diameter / 2)
+	var mk := func(bg: Color, border: Color, bw: int, gl: int) -> StyleBoxFlat:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = bg; sb.border_color = border
+		sb.border_width_left = bw; sb.border_width_right = bw; sb.border_width_top = bw; sb.border_width_bottom = bw
+		sb.corner_radius_top_left = rad; sb.corner_radius_top_right = rad
+		sb.corner_radius_bottom_left = rad; sb.corner_radius_bottom_right = rad
+		sb.corner_detail = 12
+		sb.content_margin_left = 14; sb.content_margin_right = 14; sb.content_margin_top = 14; sb.content_margin_bottom = 14
+		if gl > 0:
+			sb.shadow_color = Color(border.r, border.g, border.b, 0.45); sb.shadow_size = gl
+		return sb
+	btn.add_theme_stylebox_override("normal", mk.call(bg_col, border_col, 2 if glow == 0 else 3, glow))
+	btn.add_theme_stylebox_override("hover", mk.call(bg_col.lightened(0.12), Color.WHITE, 2 if glow == 0 else 3, glow))
+	btn.add_theme_stylebox_override("pressed", mk.call(Color(0.85, 0.88, 0.90, 0.42), Color.WHITE, 3, glow))
 
 func _make_round_action_btn(icon_path: String, col: Color, diameter: int) -> Button:
 	var btn := Button.new()
@@ -990,6 +1139,14 @@ func update_from_combatant(c: Dictionary, team_scores: Dictionary, time_sec: flo
 	_ammo_val_lbl.text = "%d/%d" % [cur_ammo, b.magazine_capacity]
 	_reserve_lbl.text = ("RES %d" % int(res_arr[slot])) if limited_ammo else "∞"
 
+	if bodycam_mode:
+		_bodycam_hp_minimal.text = "COND. %d%%" % int(round(clampf(float(hp) / float(max_hp), 0.0, 1.0) * 100.0))
+		_bodycam_hp_minimal.add_theme_color_override("font_color", Color(0.95, 0.32, 0.28, 0.92) if hp <= int(max_hp * 0.3) else Color(0.94, 0.96, 0.97, 0.78))
+		_bodycam_ammo_minimal.text = "%s   %02d / %02d" % [b.display_name, cur_ammo, b.magazine_capacity]
+		var nick_u := str(c.get("nickname", "OPERADOR")).to_upper()
+		var pts_u := int(c.get("points", 0))
+		_bodycam_unit_lbl.text = "NEXUS-BODYCAM 01 // %s  •  %d PTS" % [nick_u, pts_u]
+
 	# Populate radial slots data
 	ar_overlay.radial_slots.clear()
 	for si in range(2):
@@ -1040,6 +1197,12 @@ func update_from_combatant(c: Dictionary, team_scores: Dictionary, time_sec: flo
 		_refresh_scoreboard(all_combatants)
 
 func trigger_damage_feedback(damage_amount: int, attacker_name: String) -> void:
+	if bodycam_mode:
+		# Bodycam mode uses immersive shader shock/aberration/blur + muffled cinematic thump (no arcade -25 PV neon text)
+		if AudioService:
+			AudioService.play_sfx("bodycam_damage")
+			AudioService.vibrate_ms(110)
+		return
 	_damage_timer = 0.52
 	_damage_mat.set_shader_parameter("intensity", 1.0)
 	_damage_attacker_lbl.text = "IMPACTO DE %s" % attacker_name.to_upper()
@@ -1076,8 +1239,9 @@ func hide_eliminated() -> void:
 	_fire_btn.visible = true
 	_reload_btn.visible = true
 	_swap_btn.visible = true
-	_ammo_panel.visible = true
-	ar_overlay.add_popup("DE VOLTA À ARENA", NexusTheme.C_TURQUOISE, -64.0, true)
+	_ammo_panel.visible = true if not bodycam_mode else false
+	if not bodycam_mode:
+		ar_overlay.add_popup("DE VOLTA À ARENA", NexusTheme.C_TURQUOISE, -64.0, true)
 
 func set_warning_banner(visible_flag: bool, text: String = "") -> void:
 	_warning_banner.visible = visible_flag
@@ -1134,6 +1298,16 @@ func _refresh_scoreboard(all_combatants: Dictionary) -> void:
 		rank += 1
 
 func _process(delta: float) -> void:
+	if bodycam_mode and _bodycam_rec_lbl:
+		_bodycam_blink_t += delta
+		var dot_on := fmod(_bodycam_blink_t, 1.4) < 0.90
+		if _bodycam_rec_dot:
+			_bodycam_rec_dot.modulate.a = 1.0 if dot_on else 0.22
+		var dt := Time.get_datetime_dict_from_system()
+		_bodycam_rec_lbl.text = "REC  %04d-%02d-%02d  %02d:%02d:%02d" % [
+			int(dt["year"]), int(dt["month"]), int(dt["day"]),
+			int(dt["hour"]), int(dt["minute"]), int(dt["second"])
+		]
 	# Long-press radial weapon wheel trigger
 	if _ammo_holding and not ar_overlay.radial_open:
 		_ammo_press_time += delta

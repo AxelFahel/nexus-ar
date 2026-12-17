@@ -9,22 +9,36 @@ enum Difficulty { BEGINNER = 0, TACTICAL = 1, ELITE = 2 }
 
 var difficulty: Difficulty = Difficulty.TACTICAL
 var use_camera_bg: bool = true
+var bodycam_mode: bool = true
 var local_paused: bool = false
 
 var _bg_courtyard: TextureRect
 var _camera_rect: TextureRect
 var _world_cam: Camera3D
+var _env_3d: Environment
+var _sun_3d: DirectionalLight3D
+var _fp_mount: Node3D
 var _drone_container: Node3D
 var _weapon_ctrl: WeaponController
+var _bodycam_post_rect: ColorRect
+var _bodycam_post_mat: ShaderMaterial
 var _hud: MatchHUD
 var _diff_bar: HBoxContainer
 var _diff_btns: Dictionary = {}
 var _bg_toggle_btn: Button
+var _bodycam_toggle_btn: Button
+var _recenter_btn: Button
 
 var _drones: Array[Dictionary] = []
 var _cam_yaw: float = 0.0
 var _cam_pitch: float = 0.0
 var _cam_roll: float = 0.0
+var _punch_rot: Vector3 = Vector3.ZERO
+var _punch_fov: float = 0.0
+var _step_bob_phase: float = 0.0
+var _step_intensity: float = 0.0
+var _step_foley_cd: float = 0.0
+var _bodycam_dmg_fx: float = 0.0
 var _drag_yaw_offset: float = 0.0
 var _drag_pitch_offset: float = 0.0
 var _sensor_yaw_zero: float = 0.0
@@ -80,6 +94,8 @@ func _ready() -> void:
 		AppState.register_back_handler(func(): _hud.show_exit_confirmation())
 
 func _exit_tree() -> void:
+	if AudioService:
+		AudioService.set_combat_muffle(0.0)
 	if CameraService:
 		if CameraService.frame_updated.is_connected(_on_camera_frame):
 			CameraService.frame_updated.disconnect(_on_camera_frame)
@@ -121,34 +137,57 @@ func _build_scene() -> void:
 	var w3d := Node3D.new()
 	svp.add_child(w3d)
 	var we := WorldEnvironment.new()
-	var env := Environment.new()
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.45, 0.52, 0.60)
-	env.ambient_light_energy = 1.25
-	env.glow_enabled = true; env.glow_intensity = 0.7; env.glow_bloom = 0.25
-	we.environment = env
+	_env_3d = Environment.new()
+	var sky := Sky.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.55, 0.65, 0.78)
+	sky_mat.sky_horizon_color = Color(0.84, 0.76, 0.68)
+	sky_mat.ground_bottom_color = Color(0.24, 0.25, 0.27)
+	sky_mat.ground_horizon_color = Color(0.48, 0.46, 0.44)
+	sky.sky_material = sky_mat
+	_env_3d.sky = sky
+	_env_3d.background_mode = Environment.BG_CLEAR_COLOR
+	_env_3d.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env_3d.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	_env_3d.ambient_light_color = Color(0.52, 0.56, 0.60)
+	_env_3d.ambient_light_energy = 1.25
+	_env_3d.glow_enabled = true; _env_3d.glow_intensity = 0.7; _env_3d.glow_bloom = 0.25
+	we.environment = _env_3d
 	w3d.add_child(we)
 
 	_world_cam = Camera3D.new()
-	_world_cam.fov = 52.0
+	_world_cam.fov = 64.0 if bodycam_mode else 52.0
 	w3d.add_child(_world_cam)
 
-	var sun := DirectionalLight3D.new()
-	sun.light_energy = 2.4; sun.light_color = Color(1.0, 0.85, 0.68); sun.rotation_degrees = Vector3(-30, 32, 0)
-	w3d.add_child(sun)
+	_sun_3d = DirectionalLight3D.new()
+	_sun_3d.light_energy = 2.4; _sun_3d.light_color = Color(1.0, 0.86, 0.70); _sun_3d.rotation_degrees = Vector3(-30, 32, 0)
+	w3d.add_child(_sun_3d)
 
-	# 1st-person blaster mounted to camera so it stays anchored at bottom-right just like Board 2!
-	var fp_mount := Node3D.new()
-	fp_mount.position = Vector3(0.24, -0.22, -0.54)
-	fp_mount.rotation_degrees = Vector3(4.0, 12.0, -4.0)
-	_world_cam.add_child(fp_mount)
+	var fill_light := DirectionalLight3D.new()
+	fill_light.light_energy = 0.85; fill_light.light_color = Color(0.76, 0.84, 0.94); fill_light.rotation_degrees = Vector3(-22, -135, 0)
+	w3d.add_child(fill_light)
+
+	# 1st-person blaster mounted to camera (switches between chest-rig Bodycam framing and arcade NEXUS pose)
+	_fp_mount = Node3D.new()
+	_fp_mount.position = Vector3(0.18, -0.18, -0.46)
+	_fp_mount.rotation_degrees = Vector3(4.0, 12.0, -4.0)
+	_world_cam.add_child(_fp_mount)
 	_weapon_ctrl = WeaponController.new()
-	fp_mount.add_child(_weapon_ctrl)
+	_fp_mount.add_child(_weapon_ctrl)
 	_weapon_ctrl.load_blaster(_slots[0], "", true)
 	_weapon_ctrl.play_equip_animation()
 
 	_drone_container = Node3D.new()
 	w3d.add_child(_drone_container)
+
+	# 2b. Full-screen Bodycam Post-Processing Lens Pass (barrel distortion, CMOS grain, vignette, aberration, damage blur)
+	_bodycam_post_rect = ColorRect.new()
+	_bodycam_post_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_bodycam_post_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bodycam_post_mat = ShaderMaterial.new()
+	_bodycam_post_mat.shader = load("res://effects/shaders/bodycam_lens.gdshader")
+	_bodycam_post_rect.material = _bodycam_post_mat
+	add_child(_bodycam_post_rect)
 
 	# 3. Full MatchHUD configured in Training mode
 	_hud = MatchHUD.new()
@@ -190,14 +229,84 @@ func _build_scene() -> void:
 	)
 	_diff_bar.add_child(_bg_toggle_btn)
 
-	var recenter_btn := Button.new()
-	recenter_btn.text = "RECENTRALIZAR"
-	recenter_btn.custom_minimum_size = Vector2(132, 32)
-	NexusTheme.style_secondary_btn(recenter_btn, NexusTheme.C_ORANGE)
-	recenter_btn.add_theme_font_size_override("font_size", 13)
-	recenter_btn.pressed.connect(_recenter_sensors)
-	_diff_bar.add_child(recenter_btn)
+	_bodycam_toggle_btn = Button.new()
+	_bodycam_toggle_btn.text = "BODYCAM: ON"
+	_bodycam_toggle_btn.custom_minimum_size = Vector2(126, 32)
+	_bodycam_toggle_btn.pressed.connect(func():
+		bodycam_mode = not bodycam_mode
+		if AudioService:
+			AudioService.play_sfx("bodycam_radio_beep" if bodycam_mode else "ui_click")
+		_apply_visual_style()
+	)
+	_diff_bar.add_child(_bodycam_toggle_btn)
+
+	_recenter_btn = Button.new()
+	_recenter_btn.text = "RECENTRALIZAR"
+	_recenter_btn.custom_minimum_size = Vector2(124, 30)
+	_recenter_btn.pressed.connect(_recenter_sensors)
+	_diff_bar.add_child(_recenter_btn)
+	_apply_visual_style()
+
+func _apply_visual_style() -> void:
+	_bodycam_post_rect.visible = bodycam_mode
+	_hud.set_bodycam_mode(bodycam_mode)
+	if _weapon_ctrl:
+		_weapon_ctrl.set_bodycam_realism(bodycam_mode)
+	if _fp_mount:
+		# Chest-mounted wide Bodycam rig framing vs arcade right-corner framing
+		_fp_mount.position = Vector3(0.18, -0.18, -0.45) if bodycam_mode else Vector3(0.24, -0.22, -0.54)
+		_fp_mount.rotation_degrees = Vector3(2.0, 8.0, -2.0) if bodycam_mode else Vector3(4.0, 12.0, -4.0)
+	if _env_3d:
+		_env_3d.glow_enabled = not bodycam_mode
+	if _world_cam:
+		_world_cam.fov = 66.0 if bodycam_mode else 52.0
+	if _diff_bar:
+		_diff_bar.position = Vector2(18, 16) if bodycam_mode else Vector2(20, 72)
+	if not bodycam_mode and AudioService:
+		AudioService.set_combat_muffle(0.0)
+	for d in _drones:
+		if is_instance_valid(d["node"]):
+			_apply_drone_style(d["node"] as Node3D, bodycam_mode)
 	_refresh_diff_bar()
+
+func _style_minimal_pill(btn: Button, active: bool) -> void:
+	var bg := Color(0.88, 0.91, 0.93, 0.86) if active else Color(0.05, 0.06, 0.07, 0.50)
+	var border := Color(1.0, 1.0, 1.0, 0.90) if active else Color(0.86, 0.89, 0.91, 0.36)
+	var txt := Color(0.06, 0.08, 0.10, 1.0) if active else Color(0.90, 0.92, 0.94, 0.88)
+	var sb := NexusTheme.make_panel_style(bg, border, 1, 4)
+	sb.content_margin_left = 10; sb.content_margin_right = 10; sb.content_margin_top = 4; sb.content_margin_bottom = 4
+	btn.add_theme_stylebox_override("normal", sb)
+	btn.add_theme_stylebox_override("hover", NexusTheme.make_panel_style(bg.lightened(0.08), Color.WHITE, 1, 4))
+	btn.add_theme_stylebox_override("pressed", NexusTheme.make_panel_style(bg.darkened(0.08), Color.WHITE, 1, 4))
+	btn.add_theme_color_override("font_color", txt)
+	btn.add_theme_color_override("font_hover_color", txt)
+	btn.add_theme_color_override("font_pressed_color", txt)
+	btn.add_theme_font_override("font", NexusTheme.font_ui_bold())
+	btn.add_theme_font_size_override("font_size", 12)
+
+func _apply_drone_style(node: Node, tactical_matte: bool) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			for surf in range(mi.mesh.get_surface_count()):
+				if not tactical_matte:
+					mi.set_surface_override_material(surf, null)
+				else:
+					var src := mi.mesh.surface_get_material(surf)
+					if src is StandardMaterial3D:
+						var dup := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
+						if dup.emission_enabled:
+							# Replace bright arcade cyan drone glow with restrained tactical amber/slate optical beacon
+							dup.albedo_color = Color(0.45, 0.38, 0.28, 1.0)
+							dup.emission = Color(0.85, 0.42, 0.14, 1.0)
+							dup.emission_energy_multiplier = 0.85
+						else:
+							dup.albedo_color = Color(0.24, 0.26, 0.28, 1.0)
+							dup.metallic = 0.35
+							dup.roughness = 0.52
+						mi.set_surface_override_material(surf, dup)
+	for ch in node.get_children():
+		_apply_drone_style(ch, tactical_matte)
 
 func _recenter_sensors() -> void:
 	_sensor_calibrated = false
@@ -209,12 +318,30 @@ func _recenter_sensors() -> void:
 		AudioService.play_sfx("ui_click")
 
 func _refresh_diff_bar() -> void:
-	for dv in _diff_btns.keys():
-		NexusTheme.style_pill_toggle(_diff_btns[dv], int(difficulty) == int(dv), NexusTheme.C_TURQUOISE)
-		(_diff_btns[dv] as Button).add_theme_font_size_override("font_size", 13)
-	NexusTheme.style_pill_toggle(_bg_toggle_btn, use_camera_bg and _camera_rect.texture != null, NexusTheme.C_CYAN)
-	_bg_toggle_btn.text = "CÂMERA AR" if (use_camera_bg and _camera_rect.texture != null) else "ARENA VIRTUAL"
-	_bg_toggle_btn.add_theme_font_size_override("font_size", 13)
+	if bodycam_mode:
+		for dv in _diff_btns.keys():
+			_style_minimal_pill(_diff_btns[dv] as Button, int(difficulty) == int(dv))
+		_bg_toggle_btn.text = "CÂMERA AR" if (use_camera_bg and _camera_rect.texture != null) else "ARENA VIRTUAL"
+		_style_minimal_pill(_bg_toggle_btn, use_camera_bg and _camera_rect.texture != null)
+		if _bodycam_toggle_btn:
+			_bodycam_toggle_btn.text = "BODYCAM: ON"
+			_style_minimal_pill(_bodycam_toggle_btn, true)
+		if _recenter_btn:
+			_style_minimal_pill(_recenter_btn, false)
+	else:
+		for dv in _diff_btns.keys():
+			NexusTheme.style_pill_toggle(_diff_btns[dv], int(difficulty) == int(dv), NexusTheme.C_TURQUOISE)
+			(_diff_btns[dv] as Button).add_theme_font_size_override("font_size", 13)
+		NexusTheme.style_pill_toggle(_bg_toggle_btn, use_camera_bg and _camera_rect.texture != null, NexusTheme.C_CYAN)
+		_bg_toggle_btn.text = "CÂMERA AR" if (use_camera_bg and _camera_rect.texture != null) else "ARENA VIRTUAL"
+		_bg_toggle_btn.add_theme_font_size_override("font_size", 13)
+		if _bodycam_toggle_btn:
+			NexusTheme.style_pill_toggle(_bodycam_toggle_btn, false, NexusTheme.C_CYAN)
+			_bodycam_toggle_btn.text = "ESTILO: CLÁSSICO"
+			_bodycam_toggle_btn.add_theme_font_size_override("font_size", 13)
+		if _recenter_btn:
+			NexusTheme.style_secondary_btn(_recenter_btn, NexusTheme.C_ORANGE)
+			_recenter_btn.add_theme_font_size_override("font_size", 13)
 
 func _on_camera_frame(tex: ImageTexture, _fsize: Vector2i) -> void:
 	_camera_rect.texture = tex
@@ -232,6 +359,8 @@ func _spawn_training_wave() -> void:
 	for i in range(count):
 		var n := drone_scene.instantiate() as Node3D if drone_scene != null else Node3D.new()
 		_drone_container.add_child(n)
+		if bodycam_mode:
+			_apply_drone_style(n, true)
 		var base_x := (float(i) - float(count - 1) * 0.5) * 1.45
 		var base_z := -4.2 - float(i % 2) * 1.1
 		var max_hp := 75 if difficulty == Difficulty.BEGINNER else (100 if difficulty == Difficulty.TACTICAL else 125)
@@ -290,7 +419,14 @@ func _fire_training_shot() -> void:
 	_protection_sec = 0.0 # First offensive action ends spawn protection
 	_weapon_ctrl.play_fire_animation()
 	_hud.ar_overlay.trigger_reticle_pulse(b.reticle_spread_px)
-	if AudioService:
+	if bodycam_mode:
+		# Organic bodycam recoil camera punch + dynamic FOV kick + cinematic mechanical/reverb audio
+		_punch_rot += Vector3(deg_to_rad(randf_range(1.6, 2.8)), deg_to_rad(randf_range(-0.9, 0.9)), deg_to_rad(randf_range(-1.4, 1.4)))
+		_punch_fov += 1.6
+		if AudioService:
+			AudioService.play_sfx("bodycam_fire", randf_range(0.95, 1.05))
+			AudioService.vibrate_ms(32)
+	elif AudioService:
 		AudioService.play_sfx(b.fire_sfx_key)
 		AudioService.vibrate_ms(22)
 
@@ -316,11 +452,15 @@ func _fire_training_shot() -> void:
 			_hud.ar_overlay.trigger_hit_marker(zone, elim)
 			if AudioService:
 				AudioService.play_sfx("hit_core" if zone == "core" else ("hit_shield" if zone == "shield" else "hit_normal"))
-			_hud.ar_overlay.add_popup("+%d%s" % [pts, " NÚCLEO" if zone == "core" else ""], NexusTheme.C_ORANGE_BRIGHT if zone == "core" else NexusTheme.C_TURQUOISE)
+			if not bodycam_mode:
+				_hud.ar_overlay.add_popup("+%d%s" % [pts, " NÚCLEO" if zone == "core" else ""], NexusTheme.C_ORANGE_BRIGHT if zone == "core" else NexusTheme.C_TURQUOISE)
 			if elim:
 				_drones_cleared += 1
 				_score += 100
-				_hud.ar_overlay.add_popup("DRONE DESTRUÍDO +100", NexusTheme.C_ORANGE, -86.0, true)
+				if not bodycam_mode:
+					_hud.ar_overlay.add_popup("DRONE DESTRUÍDO +100", NexusTheme.C_ORANGE, -86.0, true)
+				elif AudioService:
+					AudioService.play_sfx("bodycam_radio_beep")
 				if is_instance_valid(d["node"]):
 					(d["node"] as Node3D).queue_free()
 				_drones.remove_at(i)
@@ -340,7 +480,9 @@ func _on_reload_pressed() -> void:
 	_reload_rem = b.reload_time_sec
 	_weapon_ctrl.play_reload_animation(_reload_tot)
 	if AudioService:
-		AudioService.play_sfx("reload_eject")
+		AudioService.play_sfx("bodycam_reload_eject" if bodycam_mode else "reload_eject")
+		if bodycam_mode:
+			AudioService.play_sfx("bodycam_radio_beep", 1.0, -5.0)
 		AudioService.play_voice("reloading")
 
 func _on_swap_pressed(target_slot: int) -> void:
@@ -377,7 +519,7 @@ func _process(delta: float) -> void:
 			var b := BlasterCatalog.get_blaster(_slots[_active_slot])
 			_ammo[_active_slot] = b.magazine_capacity
 			if AudioService:
-				AudioService.play_sfx("reload_complete")
+				AudioService.play_sfx("bodycam_reload_lock" if bodycam_mode else "reload_complete")
 				AudioService.vibrate_ms(30)
 
 	# Respawn countdown if eliminated by training drone
@@ -399,6 +541,10 @@ func _process(delta: float) -> void:
 			var dmg := 15 if difficulty == Difficulty.BEGINNER else (25 if difficulty == Difficulty.TACTICAL else 30)
 			_hp = maxi(0, _hp - dmg)
 			_hud.trigger_damage_feedback(dmg, str(_drones[0]["nickname"]))
+			if bodycam_mode:
+				_bodycam_dmg_fx = 1.0
+				_punch_rot += Vector3(deg_to_rad(randf_range(-3.8, 3.8)), deg_to_rad(randf_range(-4.2, 4.2)), deg_to_rad(randf_range(-6.5, 6.5)))
+				_punch_fov += 3.5
 			if _hp > 0 and _hp <= 30 and AudioService:
 				AudioService.play_voice("low_hp")
 			if _hp <= 0:
@@ -445,11 +591,58 @@ func _process(delta: float) -> void:
 		_cam_pitch = clampf(_gyro_pitch_accum + _drag_pitch_offset, -0.75, 0.75)
 		_cam_roll = 0.0
 
-	# Drive both 3D camera aim AND realistic 3D blaster inertia/sway from real phone sensors!
+	# Organic bodycam step motion from real phone linear acceleration (accel - gravity)
+	var step_bob := Vector3.ZERO
+	if bodycam_mode:
+		var lin_acc := (Input.get_accelerometer() - Input.get_gravity()).length()
+		var target_step := clampf((lin_acc - 0.55) * 0.45, 0.0, 1.0)
+		_step_intensity = lerpf(_step_intensity, target_step, minf(1.0, delta * 8.0))
+		_step_bob_phase += delta * (7.2 + _step_intensity * 4.5)
+		var reduced := StorageService and bool(StorageService.settings.get("reduced_motion", false))
+		var b_amp := 0.008 if reduced else (0.012 + _step_intensity * 0.028)
+		step_bob = Vector3(sin(_step_bob_phase * 0.5) * b_amp * 0.8, absf(cos(_step_bob_phase)) * -b_amp, 0.0)
+		if _step_foley_cd > 0.0:
+			_step_foley_cd -= delta
+		elif _step_intensity > 0.35 and AudioService:
+			_step_foley_cd = 0.42
+			AudioService.play_sfx("bodycam_step", randf_range(0.9, 1.12), -8.0)
+
+	# Decay organic lens punch & Bodycam damage post-processing + dynamic lowpass audio muffle
+	_punch_rot = _punch_rot.lerp(Vector3.ZERO, minf(1.0, delta * 12.0))
+	_punch_fov = lerpf(_punch_fov, 0.0, minf(1.0, delta * 10.0))
+	if _bodycam_dmg_fx > 0.0:
+		_bodycam_dmg_fx = maxf(0.0, _bodycam_dmg_fx - delta * 0.85)
+
+	var low_hp_ratio := clampf(1.0 - (float(_hp) / float(maxi(1, _max_hp))), 0.0, 1.0)
+	if bodycam_mode:
+		var reduced := StorageService and bool(StorageService.settings.get("reduced_motion", false))
+		if _bodycam_post_mat:
+			_bodycam_post_mat.set_shader_parameter("time_sec", _elapsed)
+			_bodycam_post_mat.set_shader_parameter("damage_intensity", _bodycam_dmg_fx * (0.5 if reduced else 1.0))
+			_bodycam_post_mat.set_shader_parameter("low_hp_desat", smoothstep(0.45, 0.95, low_hp_ratio))
+			_bodycam_post_mat.set_shader_parameter("distortion", 0.04 if reduced else 0.085)
+		if AudioService:
+			var muffle := maxf(_bodycam_dmg_fx * 0.92, smoothstep(0.65, 1.0, low_hp_ratio) * 0.72)
+			AudioService.set_combat_muffle(muffle)
+		# Dynamic natural lighting adapted continuously from live camera luminance & color temperature!
+		if CameraService and _env_3d and _sun_3d:
+			var c_est := CameraService.ambient_color_estimate
+			var luma := CameraService.ambient_luma_estimate
+			_env_3d.ambient_light_color = _env_3d.ambient_light_color.lerp(c_est, minf(1.0, delta * 4.0))
+			_env_3d.ambient_light_energy = lerpf(_env_3d.ambient_light_energy, clampf(luma * 1.15, 0.25, 1.35), minf(1.0, delta * 4.0))
+			_sun_3d.light_color = _sun_3d.light_color.lerp(c_est.lightened(0.2), minf(1.0, delta * 4.0))
+			_sun_3d.light_energy = lerpf(_sun_3d.light_energy, clampf(luma * 2.1, 0.35, 2.4), minf(1.0, delta * 4.0))
+			if _weapon_ctrl:
+				# Auto-boost rail-mounted tactical flashlight in dim rooms
+				var flash_e := clampf((0.55 - luma) * 7.0, 0.6, 4.2)
+				_weapon_ctrl.set_tactical_flashlight_energy(flash_e)
+
+	# Drive both 3D camera aim (with organic step bounce & recoil punch) AND realistic 3D blaster inertia/sway!
 	if _world_cam:
-		_world_cam.rotation = Vector3(_cam_pitch, _cam_yaw, _cam_roll)
+		_world_cam.rotation = Vector3(_cam_pitch, _cam_yaw, _cam_roll) + _punch_rot + Vector3(step_bob.y * 0.6, step_bob.x * 0.4, step_bob.x * 0.9)
+		_world_cam.fov = (66.0 if bodycam_mode else 52.0) + _punch_fov
 	if _weapon_ctrl:
-		_weapon_ctrl.apply_sensor_motion(gyro_rate, _cam_roll, delta)
+		_weapon_ctrl.apply_sensor_motion(gyro_rate, _cam_roll, delta, step_bob)
 	var proj_list: Array = []
 	for d in _drones:
 		var node: Node3D = d["node"]

@@ -22,6 +22,10 @@ var frame_size: Vector2i = Vector2i(1280, 720)
 var camera_texture: ImageTexture = null
 var is_simulation_source: bool = false
 var vision_hz_measured: float = 0.0
+# Dynamic natural lighting estimate sampled lightly (~5 Hz) from live camera feed for Bodycam PBR shading
+var ambient_color_estimate: Color = Color(0.85, 0.88, 0.92, 1.0)
+var ambient_luma_estimate: float = 0.72
+var _light_sample_accum: float = 0.0
 
 # Shared transform mapping frame UV (0..1) -> viewport screen rect so camera view & AR overlay align identically
 var display_rect: Rect2 = Rect2(0, 0, 1280, 720)
@@ -248,12 +252,44 @@ func _process(delta: float) -> void:
 		_vision_hz_timer = 0.0
 
 	# Schedule next async scan at decoupled vision Hz (only latest frame!)
+	if _last_frame_image != null:
+		_light_sample_accum += delta
+		if _light_sample_accum >= 0.20:
+			_light_sample_accum = 0.0
+			_sample_ambient_lighting(_last_frame_image)
+
 	if _vision_enabled and _last_frame_image != null:
 		_vision_accum += delta
 		var interval := 1.0 / maxf(4.0, _vision_target_hz)
 		if _vision_accum >= interval and not _vision_busy:
 			_vision_accum = 0.0
 			_launch_vision_job(_last_frame_image.duplicate())
+
+func _sample_ambient_lighting(img: Image) -> void:
+	if img == null or img.is_empty():
+		return
+	var w := img.get_width()
+	var h := img.get_height()
+	if w < 16 or h < 16:
+		return
+	var r_sum := 0.0
+	var g_sum := 0.0
+	var b_sum := 0.0
+	var cnt := 0
+	# Fast 6x4 sparse grid sample (<0.05 ms on mobile!)
+	for gy in range(4):
+		var py := int((float(gy) + 0.5) * float(h) / 4.0)
+		for gx in range(6):
+			var px := int((float(gx) + 0.5) * float(w) / 6.0)
+			var c := img.get_pixel(px, py)
+			r_sum += c.r
+			g_sum += c.g
+			b_sum += c.b
+			cnt += 1
+	if cnt > 0:
+		var avg := Color(r_sum / cnt, g_sum / cnt, b_sum / cnt, 1.0)
+		ambient_color_estimate = ambient_color_estimate.lerp(avg, 0.35)
+		ambient_luma_estimate = lerpf(ambient_luma_estimate, clampf(avg.get_luminance(), 0.12, 1.25), 0.35)
 
 func _launch_vision_job(img_copy: Image) -> void:
 	if _vision_thread != null and _vision_thread.is_started():

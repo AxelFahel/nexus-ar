@@ -9,6 +9,7 @@ var tracked_targets: Dictionary = {}   # tag_id -> target_state dict (from Marke
 var training_targets: Array = []       # Optional 2D projected virtual drones from Training mode
 var peer_meta: Dictionary = {}         # peer_id -> { nickname, team, hp, max_hp, shield, protected }
 var is_training: bool = false
+var bodycam_minimal_mode: bool = false
 
 var reticle_spread: float = 0.0
 var hit_marker_timer: float = 0.0
@@ -162,6 +163,22 @@ func _draw() -> void:
 		_draw_radial_selector()
 
 func _draw_hologram_target(c: Vector2, r: float, meta: Dictionary, has_bonus: bool) -> void:
+	if bodycam_minimal_mode:
+		# Minimalist optical tactical lock brackets (no loud arcade neon rings!)
+		var col := Color(0.92, 0.94, 0.96, 0.58)
+		var b := r * 0.72
+		var arm := clampf(r * 0.24, 10.0, 22.0)
+		for sx in [-1.0, 1.0]:
+			for sy in [-1.0, 1.0]:
+				var corner := c + Vector2(sx * b, sy * b)
+				draw_line(corner, corner + Vector2(-sx * arm, 0.0), col, 1.6, true)
+				draw_line(corner, corner + Vector2(0.0, -sy * arm), col, 1.6, true)
+		var hp_b := int(meta.get("hp", 100))
+		var mhp_b := maxi(1, int(meta.get("max_hp", 100)))
+		var pct := clampf(float(hp_b) / float(mhp_b), 0.0, 1.0)
+		draw_line(Vector2(c.x - b * 0.6, c.y - b - 8.0), Vector2(c.x + b * 0.6, c.y - b - 8.0), Color(0.0, 0.0, 0.0, 0.45), 3.0)
+		draw_line(Vector2(c.x - b * 0.6, c.y - b - 8.0), Vector2(c.x - b * 0.6 + b * 1.2 * pct, c.y - b - 8.0), Color(0.92, 0.92, 0.92, 0.78), 2.0)
+		return
 	var team_idx := int(meta.get("team", 0))
 	var tinfo := NexusTheme.get_team_info(team_idx)
 	var outer_col: Color = tinfo["color"] if not is_training else NexusTheme.C_CYAN
@@ -219,6 +236,12 @@ func _draw_hologram_target(c: Vector2, r: float, meta: Dictionary, has_bonus: bo
 	draw_rect(Rect2(bar_pos, Vector2(bar_w * clampf(float(hp) / float(max_hp), 0.0, 1.0), 4.0)), NexusTheme.get_hp_color(hp, max_hp), true)
 
 func _draw_crosshair(c: Vector2) -> void:
+	if bodycam_minimal_mode:
+		# Subtle bodycam optical center reference dot (non-intrusive, natural realism)
+		var spread_a := clampf(0.45 + reticle_spread * 0.02, 0.35, 0.85)
+		draw_circle(c, 3.2, Color(0.0, 0.0, 0.0, 0.48))
+		draw_circle(c, 1.8, Color(0.96, 0.96, 0.96, spread_a))
+		return
 	var col := Color.html(str(StorageService.settings.get("crosshair_color", "#00E5EF"))) if StorageService else NexusTheme.C_CYAN
 	var scale_f := float(StorageService.settings.get("crosshair_size", 1.0)) if StorageService else 1.0
 	var style := int(StorageService.settings.get("crosshair_style", 0)) if StorageService else 0
@@ -241,6 +264,16 @@ func _draw_crosshair(c: Vector2) -> void:
 	draw_circle(c, 2.0 * scale_f, NexusTheme.C_WHITE)
 
 func _draw_reload_indicator(pos: Vector2) -> void:
+	if bodycam_minimal_mode:
+		var secs_b := ("%.1f s" % maxf(0.0, reload_remaining_sec)).replace(".", ",")
+		var f_b := NexusTheme.font_numbers()
+		var txt_b := "RECARREGANDO  %s" % secs_b
+		var p_b := Vector2(size.x * 0.5 - 88.0, size.y - 62.0)
+		draw_string(f_b, p_b + Vector2(1, 1), txt_b, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0, 0, 0, 0.75))
+		draw_string(f_b, p_b, txt_b, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0.92, 0.94, 0.96, 0.88))
+		draw_line(Vector2(p_b.x, p_b.y + 8.0), Vector2(p_b.x + 176.0, p_b.y + 8.0), Color(1, 1, 1, 0.22), 2.0)
+		draw_line(Vector2(p_b.x, p_b.y + 8.0), Vector2(p_b.x + 176.0 * clampf(reload_progress, 0.0, 1.0), p_b.y + 8.0), Color(0.96, 0.96, 0.96, 0.85), 2.5)
+		return
 	var rad := 36.0
 	# Dark translucent circular backing
 	draw_circle(pos, rad + 8.0, Color(0.025, 0.075, 0.125, 0.78))

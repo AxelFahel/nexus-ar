@@ -66,10 +66,13 @@ func _capture_all() -> void:
 	app.go_to("create_room", {}, false)
 	await _snap("04_configurar_partida.png")
 
-	# 5-8. Training / Match HUD states (Normal, Reloading, Damage Taken, Eliminated!)
+	# 5-8. Training / Match HUD states in Classic mode (Normal, Reloading, Damage Taken, Eliminated!)
 	app.go_to("training", {}, false)
 	await _wait_frames(15)
 	var tr_scene := current_scene
+	tr_scene.bodycam_mode = false
+	tr_scene._apply_visual_style()
+	await _wait_frames(8)
 	# Frame 5: Normal active gameplay with 3D holographic target & 1st-person PULSE
 	await _snap("05_partida_treino_normal.png")
 
@@ -119,7 +122,20 @@ func _capture_all() -> void:
 		current_scene._run_synthetic_decode_test()
 	await _snap("10_cartoes_apriltag.png")
 
+	# 11-12. NEXUS AR Bodycam Prototype (Training normal + immersive damage)
+	app.go_to("training", {}, false)
+	await _wait_frames(15)
+	var bc_scene := current_scene
+	bc_scene.bodycam_mode = true
+	bc_scene._apply_visual_style()
+	await _snap("11_treino_bodycam.png")
+	bc_scene._hp = 35
+	bc_scene._bodycam_dmg_fx = 0.85
+	bc_scene._hud.trigger_damage_feedback(25, "DRONE #01")
+	await _wait_frames(4)
+	await _snap("12_treino_bodycam_dano.png")
+
 	ns.leave_room(false)
 	st.storage_dir_override = ""
-	print("All 10 real in-engine screenshots captured cleanly!")
+	print("All 12 real in-engine screenshots captured cleanly!")
 	quit(0)

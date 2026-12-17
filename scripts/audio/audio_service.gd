@@ -36,6 +36,12 @@ const SFX_PATHS: Dictionary = {
 	"victory_fanfare": "res://assets/audio/sfx/victory_fanfare.wav",
 	"defeat_sting": "res://assets/audio/sfx/defeat_sting.wav",
 	"draw_sting": "res://assets/audio/sfx/draw_sting.wav",
+	"bodycam_fire": "res://assets/audio/sfx/bodycam_fire.wav",
+	"bodycam_reload_eject": "res://assets/audio/sfx/bodycam_reload_eject.wav",
+	"bodycam_reload_lock": "res://assets/audio/sfx/bodycam_reload_lock.wav",
+	"bodycam_damage": "res://assets/audio/sfx/bodycam_damage.wav",
+	"bodycam_radio_beep": "res://assets/audio/sfx/bodycam_radio_beep.wav",
+	"bodycam_step": "res://assets/audio/sfx/bodycam_step.wav",
 }
 
 const VOICE_MAP: Dictionary = {
@@ -58,6 +64,8 @@ var _pool_index: int = 0
 var _music_player: AudioStreamPlayer
 var _voice_player: AudioStreamPlayer
 var _stream_cache: Dictionary = {}
+var _sfx_lowpass: AudioEffectLowPassFilter = null
+var _sfx_lowpass_idx: int = -1
 
 func _ready() -> void:
 	for i in range(12):
@@ -74,9 +82,31 @@ func _ready() -> void:
 	_voice_player.bus = &"Voice"
 	add_child(_voice_player)
 
+	# Dynamic low-pass filter on SFX bus for immersive muffled damage / low-HP audio in Bodycam mode
+	var sfx_bus := AudioServer.get_bus_index(&"SFX")
+	if sfx_bus >= 0:
+		_sfx_lowpass = AudioEffectLowPassFilter.new()
+		_sfx_lowpass.cutoff_hz = 20500.0
+		_sfx_lowpass.resonance = 0.5
+		AudioServer.add_bus_effect(sfx_bus, _sfx_lowpass)
+		_sfx_lowpass_idx = AudioServer.get_bus_effect_count(sfx_bus) - 1
+		AudioServer.set_bus_effect_enabled(sfx_bus, _sfx_lowpass_idx, false)
+
 	if StorageService:
 		StorageService.settings_changed.connect(apply_volume_settings)
 		apply_volume_settings(StorageService.settings)
+
+## Applies cinematic muffled low-pass sweep (0.0 = crystal clear, 1.0 = heavy shellshock muffle ~650 Hz)
+func set_combat_muffle(amount: float) -> void:
+	var sfx_bus := AudioServer.get_bus_index(&"SFX")
+	if sfx_bus < 0 or _sfx_lowpass == null or _sfx_lowpass_idx < 0:
+		return
+	var a := clampf(amount, 0.0, 1.0)
+	if a <= 0.02:
+		AudioServer.set_bus_effect_enabled(sfx_bus, _sfx_lowpass_idx, false)
+	else:
+		AudioServer.set_bus_effect_enabled(sfx_bus, _sfx_lowpass_idx, true)
+		_sfx_lowpass.cutoff_hz = lerpf(16000.0, 620.0, pow(a, 0.7))
 
 func apply_volume_settings(s: Dictionary) -> void:
 	_set_bus_linear(&"Master", float(s.get("master_volume", 0.9)))

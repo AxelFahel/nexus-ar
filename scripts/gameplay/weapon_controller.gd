@@ -18,12 +18,16 @@ var _hatch_base_rot: Vector3 = Vector3.ZERO
 var _muzzle_light: OmniLight3D = null
 var _muzzle_particles: GPUParticles3D = null
 var _beam_mesh: MeshInstance3D = null
+var _tac_flashlight: SpotLight3D = null
+var _tac_laser_mesh: MeshInstance3D = null
+var _bodycam_realism: bool = false
 var _active_tween: Tween = null
 var _idle_time: float = 0.0
 var _reloading: bool = false
 var _first_person_mode: bool = false
 var _sensor_rot_offset: Vector3 = Vector3.ZERO
 var _sensor_pos_offset: Vector3 = Vector3.ZERO
+var _step_bob_offset: Vector3 = Vector3.ZERO
 
 func _ready() -> void:
 	_setup_fx_nodes()
@@ -81,6 +85,32 @@ func _setup_fx_nodes() -> void:
 	_beam_mesh.visible = false
 	add_child(_beam_mesh)
 
+	# Bodycam rail-mounted tactical flashlight (auto-activates in dim real environments) + subtle red tactical laser beam
+	_tac_flashlight = SpotLight3D.new()
+	_tac_flashlight.light_color = Color(1.0, 0.96, 0.88)
+	_tac_flashlight.light_energy = 2.8
+	_tac_flashlight.spot_range = 14.0
+	_tac_flashlight.spot_angle = 28.0
+	_tac_flashlight.visible = false
+	add_child(_tac_flashlight)
+
+	_tac_laser_mesh = MeshInstance3D.new()
+	var lcyl := CylinderMesh.new()
+	lcyl.top_radius = 0.0018
+	lcyl.bottom_radius = 0.0018
+	lcyl.height = 4.5
+	var lmat := StandardMaterial3D.new()
+	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	lmat.albedo_color = Color(1.0, 0.16, 0.12, 0.32)
+	lmat.emission_enabled = true
+	lmat.emission = Color(1.0, 0.15, 0.10)
+	lmat.emission_energy_multiplier = 2.4
+	lcyl.material = lmat
+	_tac_laser_mesh.mesh = lcyl
+	_tac_laser_mesh.visible = false
+	add_child(_tac_laser_mesh)
+
 func load_blaster(blaster_id: String, finish_id: String = "", first_person: bool = false) -> void:
 	_first_person_mode = first_person
 	_reloading = false
@@ -118,8 +148,68 @@ func load_blaster(blaster_id: String, finish_id: String = "", first_person: bool
 		_hatch_base_rot = _hatch_pivot.rotation
 
 	apply_finish(current_finish_id)
+	if _bodycam_realism:
+		_apply_bodycam_realism_materials(_model_instance)
 	_update_fx_colors(current_blaster.accent_color)
 	_sync_muzzle_fx_pose()
+
+## Switches the 3D blaster between arcade sci-fi NEXUS finish and matte military/tactical realistic Bodycam finish
+func set_bodycam_realism(enabled: bool) -> void:
+	_bodycam_realism = enabled
+	if _model_instance != null:
+		apply_finish(current_finish_id)
+		if enabled:
+			_apply_bodycam_realism_materials(_model_instance)
+	if _tac_laser_mesh:
+		_tac_laser_mesh.visible = enabled and _first_person_mode
+	if _tac_flashlight:
+		_tac_flashlight.visible = enabled and _first_person_mode
+	_sync_muzzle_fx_pose()
+
+func set_tactical_flashlight_energy(energy: float) -> void:
+	if _tac_flashlight:
+		_tac_flashlight.light_energy = clampf(energy, 0.0, 6.0)
+		_tac_flashlight.visible = _bodycam_realism and _first_person_mode and energy > 0.05
+
+func _apply_bodycam_realism_materials(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			for surf in range(mi.mesh.get_surface_count()):
+				var src_mat := mi.get_active_material(surf)
+				if src_mat == null:
+					continue
+				var mat_name := src_mat.resource_name
+				var dup := src_mat.duplicate() as StandardMaterial3D
+				if dup == null:
+					continue
+				# Matte tactical dark polymer / gunmetal / worn anodized metal + restrained realistic energy core
+				if "ArmorWhite" in mat_name:
+					dup.albedo_color = Color(0.32, 0.34, 0.32, 1.0) # Matte olive-slate tactical polymer
+					dup.metallic = 0.08
+					dup.roughness = 0.62
+				elif "ChassisGunmetal" in mat_name:
+					dup.albedo_color = Color(0.24, 0.26, 0.28, 1.0) # Brushed parkerized steel gunmetal
+					dup.metallic = 0.45
+					dup.roughness = 0.40
+				elif "TitaniumTrim" in mat_name:
+					dup.albedo_color = Color(0.46, 0.48, 0.50, 1.0) # Brushed worn aluminum
+					dup.metallic = 0.58
+					dup.roughness = 0.34
+				elif "SafetyOrange" in mat_name:
+					dup.albedo_color = Color(0.52, 0.32, 0.17, 1.0) # Subdued tactical FDE / burnt bronze
+					dup.emission_enabled = false
+					dup.roughness = 0.54
+				elif "EnergyCore" in mat_name:
+					# Realistic subdued technical indicator core instead of loud arcade neon
+					dup.albedo_color = Color(0.18, 0.44, 0.48, 1.0)
+					dup.emission_enabled = true
+					dup.emission = Color(0.22, 0.72, 0.78, 1.0)
+					dup.emission_energy_multiplier = 1.25
+					dup.roughness = 0.22
+				mi.set_surface_override_material(surf, dup)
+	for child in node.get_children():
+		_apply_bodycam_realism_materials(child)
 
 func apply_finish(finish_id: String) -> void:
 	current_finish_id = finish_id
@@ -188,6 +278,11 @@ func _sync_muzzle_fx_pose() -> void:
 	if _beam_mesh:
 		_beam_mesh.position = pos + Vector3(0, 0, -1.65)
 		_beam_mesh.rotation = Vector3(deg_to_rad(90.0), 0, 0)
+	if _tac_flashlight:
+		_tac_flashlight.position = pos + Vector3(-0.03, -0.02, 0.06)
+	if _tac_laser_mesh:
+		_tac_laser_mesh.position = pos + Vector3(-0.03, -0.02, -2.25)
+		_tac_laser_mesh.rotation = Vector3(deg_to_rad(90.0), 0, 0)
 
 func play_equip_animation() -> void:
 	if _weapon_root == null:
@@ -294,26 +389,27 @@ func cancel_reload_visual() -> void:
 		_cell_pivot.position = _cell_base_pos
 		_cell_pivot.scale = Vector3.ONE
 
-## Applies smooth physical weapon inertia & horizon tilt driven by real phone gyro/rotation sensors!
-func apply_sensor_motion(gyro_rate: Vector3, roll_rad: float, delta: float) -> void:
+## Applies smooth physical weapon inertia, free-aim lag, step bounce, and horizon tilt from phone sensors!
+func apply_sensor_motion(gyro_rate: Vector3, roll_rad: float, delta: float, step_bob: Vector3 = Vector3.ZERO) -> void:
 	if not _first_person_mode or _reloading:
 		return
 	var reduced := StorageService and bool(StorageService.settings.get("reduced_motion", false))
-	var scale_m := 0.35 if reduced else 1.0
-	# Responsive weapon lag/lead proportional to phone angular velocity + subtle roll horizon response
+	var scale_m := 0.35 if reduced else (1.55 if _bodycam_realism else 1.0)
+	# Bodycam mode uses heavier Unrecord-style organic free-aim weapon lag & wrist roll!
 	var target_rot := Vector3(
-		clampf(-gyro_rate.x * 0.10, -0.22, 0.22) * scale_m,
-		clampf(-gyro_rate.y * 0.12, -0.28, 0.28) * scale_m,
-		clampf(roll_rad * 0.22 - gyro_rate.y * 0.05, -0.24, 0.24) * scale_m
+		clampf(-gyro_rate.x * 0.11, -0.28, 0.28) * scale_m,
+		clampf(-gyro_rate.y * 0.13, -0.34, 0.34) * scale_m,
+		clampf(roll_rad * 0.28 - gyro_rate.y * 0.07, -0.30, 0.30) * scale_m
 	)
 	var target_pos := Vector3(
-		clampf(-gyro_rate.y * 0.018, -0.045, 0.045) * scale_m,
-		clampf(gyro_rate.x * 0.014, -0.035, 0.035) * scale_m,
+		clampf(-gyro_rate.y * 0.022, -0.06, 0.06) * scale_m,
+		clampf(gyro_rate.x * 0.018, -0.045, 0.045) * scale_m,
 		0.0
 	)
-	var k := minf(1.0, delta * 11.0)
+	var k := minf(1.0, delta * (8.5 if _bodycam_realism else 11.0))
 	_sensor_rot_offset = _sensor_rot_offset.lerp(target_rot, k)
 	_sensor_pos_offset = _sensor_pos_offset.lerp(target_pos, k)
+	_step_bob_offset = _step_bob_offset.lerp(step_bob * (0.25 if reduced else 1.0), minf(1.0, delta * 12.0))
 
 func _process(delta: float) -> void:
 	if not _first_person_mode or _weapon_root == null or _reloading:
@@ -323,9 +419,10 @@ func _process(delta: float) -> void:
 	var sway_x := 0.0
 	if not reduced:
 		_idle_time += delta
-		sway_y = sin(_idle_time * 2.1) * 0.004
-		sway_x = cos(_idle_time * 1.3) * 0.003
-	position = Vector3(sway_x, sway_y, 0.0) + _sensor_pos_offset
+		var amp := 1.8 if _bodycam_realism else 1.0
+		sway_y = sin(_idle_time * 1.9) * 0.004 * amp
+		sway_x = cos(_idle_time * 1.15) * 0.003 * amp
+	position = Vector3(sway_x, sway_y, 0.0) + _sensor_pos_offset + _step_bob_offset
 	rotation = _sensor_rot_offset
 
 func _find_node_by_name(root_n: Node, target_name: String) -> Node3D:
